@@ -10,7 +10,7 @@
     // cada digito vai de 0 a 9 e vira o da esquerda (1.1.9 -> 1.2.0) -
     // e o que mostra, olhando a TV, se a versao nova ja chegou. Ao subir, trocar tambem o
     // ?v= de index.html e de msx/menu.json.
-    const APP_VERSION = "1.7.1";
+    const APP_VERSION = "1.7.2";
 
     // TVs antigas (Samsung 2018, Chromium 56) nao tem String.padStart/padEnd (Chrome 57).
     // Sem eles a formatacao de horario quebrava o desenho do catalogo: categorias, canais,
@@ -1151,6 +1151,37 @@
         }
         document.body.insertBefore(dom.playerVideo, document.body.firstChild);
         document.documentElement.classList.add("video-no-corpo");
+    }
+
+    // Fire TV Stick 4K de 2026 (Vega OS) numa TV 4K, 1.7.2: a pagina abre maior que
+    // 1920x1080 e o corpo e ampliado por transform; o video sai numa camada que ignora a
+    // ampliacao e ficava em 3/4 da tela, no canto de cima (o zoom da 1.7.1 nao resolveu).
+    // Enquanto o player toca, o <video> sai do corpo e vira filho direto do <html>, do
+    // tamanho real da tela, sem nenhum ancestral ampliado; os controles do player ficam
+    // por cima, com os fundos transparentes. Ao fechar, ele volta para o lugar de antes.
+    // Vale para toda tela maior que Full HD (classe tela-maior, do index.html), nao so o
+    // Vega: o nome do aparelho no navegador desse Fire Stick nao e garantido.
+    // ?videofora=1 forca, para testar.
+    let lugarDoVideo = null;
+    const FORCAR_VIDEO_FORA = /[?&]videofora=1/.test(location.search);
+
+    function videoNaRaiz(tocando) {
+        const video = dom.playerVideo;
+        const raiz = document.documentElement;
+        if (!video || !document.body || /Tizen/i.test(navigator.userAgent || "")) {
+            return;
+        }
+        const querFora = Boolean(tocando) && (FORCAR_VIDEO_FORA || raiz.classList.contains("tela-maior"));
+        const estaFora = video.parentNode === raiz;
+        if (querFora && !estaFora) {
+            lugarDoVideo = { pai: video.parentNode, depois: video.nextSibling };
+            raiz.insertBefore(video, document.body);
+        } else if (!querFora && estaFora && lugarDoVideo && lugarDoVideo.pai) {
+            const depois = lugarDoVideo.depois && lugarDoVideo.depois.parentNode === lugarDoVideo.pai ? lugarDoVideo.depois : null;
+            lugarDoVideo.pai.insertBefore(video, depois);
+            lugarDoVideo = null;
+        }
+        raiz.classList.toggle("video-na-raiz", querFora);
     }
 
     // --- Mouse e toque ------------------------------------------------------------------
@@ -9207,6 +9238,7 @@
               ? "avplay"
               : "none";
         const isImagePlayer = state.player.mediaKind === "image";
+        videoNaRaiz(state.player.open && playerEngine === "html5" && !isImagePlayer);
         if (dom.appShell) {
             dom.appShell.setAttribute("data-player-open", state.player.open ? "true" : "false");
             dom.appShell.setAttribute("data-player-engine", playerEngine);

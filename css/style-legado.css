@@ -5516,3 +5516,45 @@ html .catalog-screen[data-variant] .series-page .is-focused .series-episode-titl
 .abertura-leve .abertura { -webkit-transition: none; transition: none; }
 /* Durante a abertura o botao "Voltar" do mouse/toque nao aparece por cima dela. */
 .abertura ~ #botaoVoltarNaTela { display: none !important; }
+
+/* 1.7.2 - Fire TV Stick 4K com Vega OS numa TV 4K (e toda tela maior que Full HD): o
+   <video> do player vira filho do <html>, fora do corpo ampliado (videoNaRaiz, main.js),
+   do tamanho real da tela. O corpo fica por cima so com os controles do player. */
+html.video-na-raiz > #playerVideo {
+    display: block !important;
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    -webkit-transform: none !important;
+            transform: none !important;
+    z-index: 0 !important;
+    object-fit: contain !important;
+    background: #000 !important;
+}
+html.video-na-raiz,
+html.video-na-raiz body,
+html.video-na-raiz .app-shell,
+html.video-na-raiz .player-overlay,
+html.video-na-raiz .player-stage {
+    background: transparent !important;
+}
+html.video-na-raiz .screen-stack,
+html.video-na-raiz .topbar,
+html.video-na-raiz .footer-hint,
+html.video-na-raiz .ambient,
+html.video-na-raiz .grain {
+    visibility: hidden !important;
+}
+html.video-na-raiz .app-shell::before,
+html.video-na-raiz .app-shell::after {
+    display: none !important;
+}

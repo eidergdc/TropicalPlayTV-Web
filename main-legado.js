@@ -10,7 +10,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return;
   }
   window.TP_APP_RODANDO = true;
-  var APP_VERSION = "1.7.1";
+  var APP_VERSION = "1.7.2";
   function completarTexto(texto, tamanho, enchimento, noInicio) {
     texto = String(texto);
     tamanho = tamanho >> 0;
@@ -1142,6 +1142,29 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     }
     document.body.insertBefore(dom.playerVideo, document.body.firstChild);
     document.documentElement.classList.add("video-no-corpo");
+  }
+  var lugarDoVideo = null;
+  var FORCAR_VIDEO_FORA = /[?&]videofora=1/.test(location.search);
+  function videoNaRaiz(tocando) {
+    var video = dom.playerVideo;
+    var raiz = document.documentElement;
+    if (!video || !document.body || /Tizen/i.test(navigator.userAgent || "")) {
+      return;
+    }
+    var querFora = Boolean(tocando) && (FORCAR_VIDEO_FORA || raiz.classList.contains("tela-maior"));
+    var estaFora = video.parentNode === raiz;
+    if (querFora && !estaFora) {
+      lugarDoVideo = {
+        pai: video.parentNode,
+        depois: video.nextSibling
+      };
+      raiz.insertBefore(video, document.body);
+    } else if (!querFora && estaFora && lugarDoVideo && lugarDoVideo.pai) {
+      var depois = lugarDoVideo.depois && lugarDoVideo.depois.parentNode === lugarDoVideo.pai ? lugarDoVideo.depois : null;
+      lugarDoVideo.pai.insertBefore(video, depois);
+      lugarDoVideo = null;
+    }
+    raiz.classList.toggle("video-na-raiz", querFora);
   }
   function teclaSintetica(tecla) {
     document.dispatchEvent(new KeyboardEvent("keydown", {
@@ -8097,6 +8120,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     var progressFocused = Boolean(hudVisible && state.player.canSeek && isPlayerProgressFocused());
     var playerEngine = state.player.open ? state.player.engine || "html5" : state.nativePreview.active || state.nativePreview.preparing ? "avplay" : "none";
     var isImagePlayer = state.player.mediaKind === "image";
+    videoNaRaiz(state.player.open && playerEngine === "html5" && !isImagePlayer);
     if (dom.appShell) {
       dom.appShell.setAttribute("data-player-open", state.player.open ? "true" : "false");
       dom.appShell.setAttribute("data-player-engine", playerEngine);

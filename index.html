@@ -5,10 +5,10 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Tropical Play</title>
-    <link rel="stylesheet" type="text/css" href="css/style.css?v=1.7.1">
+    <link rel="stylesheet" type="text/css" href="css/style.css?v=1.7.2">
     <!-- 1.7.0: idiomas (portugues, espanhol, ingles). Antes de tudo, para o que a pagina
          for montando ja entrar traduzido. ES5: roda tambem nas TVs antigas. -->
-    <script src="lib/idiomas.js?v=1.7.1"></script>
+    <script src="lib/idiomas.js?v=1.7.2"></script>
     <script>
     // TVs antigas (Samsung 2018, Chromium 56): sem CSS Grid o layout desmontava - na tela
     // do codigo o teclado saia numa coluna so. Nelas entra o css/antigas.css, o mesmo
@@ -33,16 +33,16 @@
         if (/[?&]legado=1/.test(location.search)) legado = true;
         if (legado) {
             document.documentElement.className += " app-legado";
-            document.write('<link rel="stylesheet" type="text/css" href="css/style-legado.css?v=1.7.1">');
+            document.write('<link rel="stylesheet" type="text/css" href="css/style-legado.css?v=1.7.2">');
             // 1.5.9: os complementos (Promise, Symbol, fetch...) entram AQUI, antes da
             // biblioteca do Firebase - carregados depois dela, o Firebase nao iniciava na
             // Samsung 2016 ("Firebase indisponivel no momento").
-            document.write('<script src="lib/legado/polyfills.js?v=1.7.1"><\/script>');
+            document.write('<script src="lib/legado/polyfills.js?v=1.7.2"><\/script>');
         }
         var temGrid = window.CSS && CSS.supports && CSS.supports("display", "grid");
         if (temGrid && !/[?&]semgrid=1/.test(location.search)) return;
         document.documentElement.className += " sem-grid";
-        document.write('<link rel="stylesheet" type="text/css" href="css/' + (legado ? "antigas-legado" : "antigas") + '.css?v=1.7.1">');
+        document.write('<link rel="stylesheet" type="text/css" href="css/' + (legado ? "antigas-legado" : "antigas") + '.css?v=1.7.2">');
     })();
     </script>
     <style>
@@ -63,15 +63,6 @@
         transform-origin: 0 0;
         transform: translate(var(--app-dx, 0px), var(--app-dy, 0px)) scale(var(--app-escala, 1));
     }
-    /* Fire TV Stick 4K de 2026 (Vega OS, "Kepler" no User-Agent), 1.7.1: o video sai numa
-       camada que ignora o transform - os menus enchiam a TV e o filme ficava em 3/4 da
-       tela, no canto de cima. Ali o corpo cresce por zoom (Chrome 130, zoom padronizado),
-       que muda o tamanho de verdade da caixa do video, e nao so o desenho. */
-    html.app-zoom body {
-        position: absolute; left: var(--app-zx, 0px); top: var(--app-zy, 0px);
-        width: 1920px !important; height: 1080px !important; overflow: hidden;
-        zoom: var(--app-escala, 1);
-    }
     </style>
     <script>
     // O layout foi desenhado em pixels para a tela de 1920x1080 da Samsung. No MSX
@@ -85,8 +76,6 @@
     // a tela cheia ocupava so um quarto da TV. Transform o video acompanha.
     (function () {
         var LARGURA = 1920, ALTURA = 1080;
-        // Vega OS (ver html.app-zoom acima); ?zoomtela=1 forca, para testar no navegador.
-        var USAR_ZOOM = /\bKepler\b|Vega\s?OS/i.test(navigator.userAgent || "") || /[?&]zoomtela=1/.test(location.search);
         function ajustarEscala() {
             var raiz = document.documentElement;
             var largura = window.innerWidth || raiz.clientWidth;
@@ -98,11 +87,10 @@
             // video em tela cheia de la nao aceita ancestral transformado.
             raiz.classList.add("app-escalado");
             var escalar = Math.abs(escala - 1) >= 0.01;
-            raiz.classList.toggle("app-transformado", escalar && !USAR_ZOOM);
-            raiz.classList.toggle("app-zoom", escalar && USAR_ZOOM);
-            // Com zoom, left/top do corpo tambem sao multiplicados: divide antes.
-            raiz.style.setProperty("--app-zx", ((largura - LARGURA * escala) / 2 / escala) + "px");
-            raiz.style.setProperty("--app-zy", ((altura - ALTURA * escala) / 2 / escala) + "px");
+            raiz.classList.toggle("app-transformado", escalar);
+            // Tela maior que 1920x1080 (TV 4K do Fire Stick com Vega OS): o player poe o
+            // video fora do corpo escalado (videoNaRaiz, main.js, 1.7.2).
+            raiz.classList.toggle("tela-maior", escala > 1.01);
             if (/Tizen/i.test(navigator.userAgent || "")) raiz.classList.add("app-tizen");
             raiz.style.setProperty("--app-escala", String(escala));
             raiz.style.setProperty("--app-dx", ((largura - LARGURA * escala) / 2) + "px");
@@ -114,7 +102,7 @@
             raiz.style.setProperty("--vh", (ALTURA / 100) + "px");
             // Navegador sem variaveis de CSS (Samsung 2016): o transform do corpo, que
             // le --app-escala, nao vale ali; aplica direto no corpo (1.5.8).
-            escalaSemVariavel = escalar && !USAR_ZOOM
+            escalaSemVariavel = escalar
                 ? "translate(" + ((largura - LARGURA * escala) / 2) + "px, " + ((altura - ALTURA * escala) / 2) + "px) scale(" + escala + ")"
                 : "";
             aplicarEscalaSemVariavel();
@@ -181,11 +169,11 @@
         try { new Function("async function f() { await 0; } let a = 1; const b = 2;"); } catch (e) { moderno = false; }
         if (/[?&]legado=1/.test(location.search)) moderno = false;
         if (!moderno) {
-            document.write('<script src="./main-legado.js?v=1.7.1"><\/script>');
+            document.write('<script src="./main-legado.js?v=1.7.2"><\/script>');
         }
     })();
     </script>
-    <script src="./main.js?v=1.7.1" defer></script>
+    <script src="./main.js?v=1.7.2" defer></script>
 </head>
 <body>
     <!-- Abertura do app (1.4.4): cobre o carregamento ate a tela inicial. Fica fora do
