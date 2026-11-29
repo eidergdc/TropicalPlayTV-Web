@@ -10,7 +10,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return;
   }
   window.TP_APP_RODANDO = true;
-  var APP_VERSION = "1.7.2";
+  var APP_VERSION = "1.7.3";
   function completarTexto(texto, tamanho, enchimento, noInicio) {
     texto = String(texto);
     tamanho = tamanho >> 0;
@@ -1165,6 +1165,43 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
       lugarDoVideo = null;
     }
     raiz.classList.toggle("video-na-raiz", querFora);
+  }
+  var DIAGNOSTICO_NO_PLAYER = function () {
+    var ua = navigator.userAgent || "";
+    if (/[?&]diag=1/.test(location.search)) return true;
+    if (/\bKepler\b|Vega\s?OS/i.test(ua)) return true;
+    if (/Android|Tizen|Web0S|webOS|NetCast|Windows|Macintosh|iPhone|iPad|iPod|CrOS/i.test(ua)) return false;
+    return /Linux|AFT[A-Z0-9]|Amazon/i.test(ua);
+  }();
+  var caixaDoDiagnostico = null;
+  function textoDoDiagnostico() {
+    var v = dom.playerVideo;
+    var raiz = document.documentElement;
+    var caixa = v ? v.getBoundingClientRect() : null;
+    var fonte = v ? String(v.currentSrc || v.src || "") : "";
+    var tocador = fonte.indexOf("blob:") === 0 ? "MSE (hls.js/mpegts.js)" : fonte ? "direto: ." + ((/\.([a-z0-9]{2,4})(?:$|\?)/i.exec(fonte) || [])[1] || "?") : "-";
+    var linhas = ["DIAGNOSTICO  Tropical Play " + APP_VERSION, "Aparelho: " + SESSION_PLATFORM_LABEL, navigator.userAgent || "(sem user agent)", "Janela: " + window.innerWidth + "x" + window.innerHeight + "   Tela: " + (screen.width || 0) + "x" + (screen.height || 0) + "   DPR: " + (window.devicePixelRatio || 1), "Escala: " + (raiz.style.getPropertyValue("--app-escala") || "1") + "   " + ["tela-maior", "video-na-raiz", "app-transformado"].filter(function (c) {
+      return raiz.classList.contains(c);
+    }).join(" "), "Tocador: " + tocador + "   tipo: " + (state.player.mediaKind || "-"), "Video: " + (v ? v.videoWidth + "x" + v.videoHeight : "-") + "   Caixa: " + (caixa ? Math.round(caixa.left) + "," + Math.round(caixa.top) + " " + Math.round(caixa.width) + "x" + Math.round(caixa.height) : "-"), "Estado: " + (v ? "ready " + v.readyState + "  " + (v.paused ? "pausado" : "tocando") + "  " + Math.floor(v.currentTime || 0) + "s" : "-")];
+    return linhas.join("\n");
+  }
+  function atualizarDiagnostico() {
+    if (!DIAGNOSTICO_NO_PLAYER) {
+      return;
+    }
+    var aberto = Boolean(state.player.open && state.player.mediaKind !== "image");
+    if (!caixaDoDiagnostico) {
+      if (!aberto || !dom.playerOverlay) return;
+      caixaDoDiagnostico = document.createElement("pre");
+      caixaDoDiagnostico.id = "diagnosticoDoPlayer";
+      caixaDoDiagnostico.setAttribute("translate", "no");
+      dom.playerOverlay.appendChild(caixaDoDiagnostico);
+    }
+    caixaDoDiagnostico.style.display = aberto ? "block" : "none";
+    if (aberto) caixaDoDiagnostico.textContent = textoDoDiagnostico();
+  }
+  if (DIAGNOSTICO_NO_PLAYER) {
+    setInterval(atualizarDiagnostico, 1000);
   }
   function teclaSintetica(tecla) {
     document.dispatchEvent(new KeyboardEvent("keydown", {

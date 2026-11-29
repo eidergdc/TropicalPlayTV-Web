@@ -10,7 +10,7 @@
     // cada digito vai de 0 a 9 e vira o da esquerda (1.1.9 -> 1.2.0) -
     // e o que mostra, olhando a TV, se a versao nova ja chegou. Ao subir, trocar tambem o
     // ?v= de index.html e de msx/menu.json.
-    const APP_VERSION = "1.7.2";
+    const APP_VERSION = "1.7.3";
 
     // TVs antigas (Samsung 2018, Chromium 56) nao tem String.padStart/padEnd (Chrome 57).
     // Sem eles a formatacao de horario quebrava o desenho do catalogo: categorias, canais,
@@ -1182,6 +1182,63 @@
             lugarDoVideo = null;
         }
         raiz.classList.toggle("video-na-raiz", querFora);
+    }
+
+    // Diagnostico do player (1.7.3): no Fire TV Stick 4K de 2026 (Vega OS) os canais ao
+    // vivo enchem a TV e alguns filmes e series ficam num retangulo no canto de cima. Uma
+    // caixa no canto do player mostra o aparelho, a tela e o video, para o cliente
+    // fotografar. So aparece em aparelho Vega/Linux desconhecido (nao Android, Samsung,
+    // LG, computador, celular) ou com ?diag=1.
+    const DIAGNOSTICO_NO_PLAYER = (function () {
+        const ua = navigator.userAgent || "";
+        if (/[?&]diag=1/.test(location.search)) return true;
+        if (/\bKepler\b|Vega\s?OS/i.test(ua)) return true;
+        if (/Android|Tizen|Web0S|webOS|NetCast|Windows|Macintosh|iPhone|iPad|iPod|CrOS/i.test(ua)) return false;
+        return /Linux|AFT[A-Z0-9]|Amazon/i.test(ua);
+    })();
+    let caixaDoDiagnostico = null;
+
+    function textoDoDiagnostico() {
+        const v = dom.playerVideo;
+        const raiz = document.documentElement;
+        const caixa = v ? v.getBoundingClientRect() : null;
+        const fonte = v ? String(v.currentSrc || v.src || "") : "";
+        const tocador = fonte.indexOf("blob:") === 0 ? "MSE (hls.js/mpegts.js)" : (fonte ? "direto: ." + ((/\.([a-z0-9]{2,4})(?:$|\?)/i.exec(fonte) || [])[1] || "?") : "-");
+        const linhas = [
+            "DIAGNOSTICO  Tropical Play " + APP_VERSION,
+            "Aparelho: " + SESSION_PLATFORM_LABEL,
+            navigator.userAgent || "(sem user agent)",
+            "Janela: " + window.innerWidth + "x" + window.innerHeight +
+                "   Tela: " + (screen.width || 0) + "x" + (screen.height || 0) +
+                "   DPR: " + (window.devicePixelRatio || 1),
+            "Escala: " + (raiz.style.getPropertyValue("--app-escala") || "1") +
+                "   " + ["tela-maior", "video-na-raiz", "app-transformado"].filter(function (c) { return raiz.classList.contains(c); }).join(" "),
+            "Tocador: " + tocador + "   tipo: " + (state.player.mediaKind || "-"),
+            "Video: " + (v ? v.videoWidth + "x" + v.videoHeight : "-") +
+                "   Caixa: " + (caixa ? Math.round(caixa.left) + "," + Math.round(caixa.top) + " " + Math.round(caixa.width) + "x" + Math.round(caixa.height) : "-"),
+            "Estado: " + (v ? "ready " + v.readyState + "  " + (v.paused ? "pausado" : "tocando") + "  " + Math.floor(v.currentTime || 0) + "s" : "-"),
+        ];
+        return linhas.join("\n");
+    }
+
+    function atualizarDiagnostico() {
+        if (!DIAGNOSTICO_NO_PLAYER) {
+            return;
+        }
+        const aberto = Boolean(state.player.open && state.player.mediaKind !== "image");
+        if (!caixaDoDiagnostico) {
+            if (!aberto || !dom.playerOverlay) return;
+            caixaDoDiagnostico = document.createElement("pre");
+            caixaDoDiagnostico.id = "diagnosticoDoPlayer";
+            caixaDoDiagnostico.setAttribute("translate", "no");
+            dom.playerOverlay.appendChild(caixaDoDiagnostico);
+        }
+        caixaDoDiagnostico.style.display = aberto ? "block" : "none";
+        if (aberto) caixaDoDiagnostico.textContent = textoDoDiagnostico();
+    }
+
+    if (DIAGNOSTICO_NO_PLAYER) {
+        setInterval(atualizarDiagnostico, 1000);
     }
 
     // --- Mouse e toque ------------------------------------------------------------------

@@ -5558,3 +5558,22 @@ html.video-na-raiz .app-shell::before,
 html.video-na-raiz .app-shell::after {
     display: none !important;
 }
+
+/* 1.7.3 - diagnostico do player (atualizarDiagnostico, main.js), para foto do cliente. */
+#diagnosticoDoPlayer {
+    position: absolute;
+    left: 40px;
+    top: 40px;
+    z-index: 10000;
+    max-width: 1300px;
+    margin: 0;
+    padding: 18px 22px;
+    border: 2px solid #ff9051;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.82);
+    color: #fff;
+    font: 700 27px/1.45 monospace;
+    white-space: pre-wrap;
+    word-break: break-all;
+    pointer-events: none;
+}
