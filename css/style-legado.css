@@ -5577,3 +5577,21 @@ html.video-na-raiz .app-shell::after {
     word-break: break-all;
     pointer-events: none;
 }
+
+/* 1.7.4 - tela do codigo mais limpa (sugestao A, aprovada na previa): titulo menor, codigo
+   grande e centralizado, pontinhos no lugar de "Digite usando o teclado abaixo" (o texto
+   continua no HTML para leitores de tela) e a dica curta no pe do cartao. */
+.login-panel { min-height: 0; padding: 36px 40px 34px; }
+.login-panel-head { margin-bottom: 22px; }
+.login-panel-head h2 { font-size: 2rem; font-weight: 700; }
+.login-code-card { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; min-height: 96px; margin-bottom: 22px; }
+.login-code-copy { -webkit-box-flex: 0; -webkit-flex: 0 1 auto; flex: 0 1 auto; }
+.login-code-value { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; font-size: 2.8rem; }
+.login-code-value .code-placeholder { font-size: 0; letter-spacing: 0; }
+.login-code-value .code-placeholder::before {
+    content: "\2022  \2022  \2022  \2022  \2022  \2022  \2022  \2022  \2022";
+    white-space: pre;
+    font-size: 2rem; letter-spacing: 0.1em; color: rgba(255, 255, 255, 0.22);
+}
+.login-help-copy { margin: 20px 0 0; font-size: 0.95rem; color: rgba(255, 255, 255, 0.42); }
+.keypad-login { margin-top: 0; }
