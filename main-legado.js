@@ -10,7 +10,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return;
   }
   window.TP_APP_RODANDO = true;
-  var APP_VERSION = "1.7.4";
+  var APP_VERSION = "1.7.5";
   function completarTexto(texto, tamanho, enchimento, noInicio) {
     texto = String(texto);
     tamanho = tamanho >> 0;
@@ -1249,6 +1249,13 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
       if (catalogUsesSelectionModel()) {
         syncCatalogFocus();
         openFocusedSelectionCategory();
+      } else if (isPosterCatalogType(state.catalog.type)) {
+        syncCatalogFocus();
+        handleCatalogKeys({
+          type: "enter"
+        }, {
+          preventDefault: function preventDefault() {}
+        });
       } else {
         state.catalog.itemIndex = 0;
         ensureItemsForCurrentCategory().then(renderCatalogScreen);
@@ -1388,6 +1395,10 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
   function rodaDoMouse(event) {
     var agora = Date.now();
     if (agora - ultimaRoda < 140 || Math.abs(event.deltaY) < 4) {
+      return;
+    }
+    if (dom.categoryList && event.target && dom.categoryList.contains(event.target)) {
+      marcarPonteiro();
       return;
     }
     ultimaRoda = agora;

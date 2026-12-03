@@ -10,7 +10,7 @@
     // cada digito vai de 0 a 9 e vira o da esquerda (1.1.9 -> 1.2.0) -
     // e o que mostra, olhando a TV, se a versao nova ja chegou. Ao subir, trocar tambem o
     // ?v= de index.html e de msx/menu.json.
-    const APP_VERSION = "1.7.4";
+    const APP_VERSION = "1.7.5";
 
     // TVs antigas (Samsung 2018, Chromium 56) nao tem String.padStart/padEnd (Chrome 57).
     // Sem eles a formatacao de horario quebrava o desenho do catalogo: categorias, canais,
@@ -1288,6 +1288,12 @@
             if (catalogUsesSelectionModel()) {
                 syncCatalogFocus();
                 openFocusedSelectionCategory();
+            } else if (isPosterCatalogType(state.catalog.type)) {
+                // 1.7.5: Filmes e Series (grade de capas) so abrem a categoria no OK - o
+                // clique so movia o cursor e a grade continuava a da categoria anterior.
+                // Agora o clique faz o mesmo que a seta + Enter (inclusive a senha +18).
+                syncCatalogFocus();
+                handleCatalogKeys({ type: "enter" }, { preventDefault: function () {} });
             } else {
                 state.catalog.itemIndex = 0;
                 ensureItemsForCurrentCategory().then(renderCatalogScreen);
@@ -1449,6 +1455,13 @@
     function rodaDoMouse(event) {
         const agora = Date.now();
         if (agora - ultimaRoda < 140 || Math.abs(event.deltaY) < 4) {
+            return;
+        }
+        // 1.7.5: sobre a coluna de categorias a roda so rola a lista (rolagem do proprio
+        // navegador); a categoria abre no clique. Antes a roda tambem virava seta e movia
+        // o foco das capas ao lado sem o cliente perceber.
+        if (dom.categoryList && event.target && dom.categoryList.contains(event.target)) {
+            marcarPonteiro();
             return;
         }
         ultimaRoda = agora;
