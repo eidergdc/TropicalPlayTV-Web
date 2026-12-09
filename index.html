@@ -5,10 +5,10 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Tropical Play</title>
-    <link rel="stylesheet" type="text/css" href="css/style.css?v=1.7.5">
+    <link rel="stylesheet" type="text/css" href="css/style.css?v=1.7.6">
     <!-- 1.7.0: idiomas (portugues, espanhol, ingles). Antes de tudo, para o que a pagina
          for montando ja entrar traduzido. ES5: roda tambem nas TVs antigas. -->
-    <script src="lib/idiomas.js?v=1.7.5"></script>
+    <script src="lib/idiomas.js?v=1.7.6"></script>
     <script>
     // TVs antigas (Samsung 2018, Chromium 56): sem CSS Grid o layout desmontava - na tela
     // do codigo o teclado saia numa coluna so. Nelas entra o css/antigas.css, o mesmo
@@ -33,16 +33,16 @@
         if (/[?&]legado=1/.test(location.search)) legado = true;
         if (legado) {
             document.documentElement.className += " app-legado";
-            document.write('<link rel="stylesheet" type="text/css" href="css/style-legado.css?v=1.7.5">');
+            document.write('<link rel="stylesheet" type="text/css" href="css/style-legado.css?v=1.7.6">');
             // 1.5.9: os complementos (Promise, Symbol, fetch...) entram AQUI, antes da
             // biblioteca do Firebase - carregados depois dela, o Firebase nao iniciava na
             // Samsung 2016 ("Firebase indisponivel no momento").
-            document.write('<script src="lib/legado/polyfills.js?v=1.7.5"><\/script>');
+            document.write('<script src="lib/legado/polyfills.js?v=1.7.6"><\/script>');
         }
         var temGrid = window.CSS && CSS.supports && CSS.supports("display", "grid");
         if (temGrid && !/[?&]semgrid=1/.test(location.search)) return;
         document.documentElement.className += " sem-grid";
-        document.write('<link rel="stylesheet" type="text/css" href="css/' + (legado ? "antigas-legado" : "antigas") + '.css?v=1.7.5">');
+        document.write('<link rel="stylesheet" type="text/css" href="css/' + (legado ? "antigas-legado" : "antigas") + '.css?v=1.7.6">');
     })();
     </script>
     <style>
@@ -137,9 +137,27 @@
     // 1.3.2: a pagina de teste por https mostrou em tela cheia um video https (1.3.0) e
     // um video http (1.3.1) - o mesmo tipo de link dos canais. O que barrava (os pedidos
     // ao painel, em http) agora vai pela ponte do Firebase em https (main.js, urlPelaPonte).
-    if (/Tizen/i.test(navigator.userAgent || "") && location.protocol === "http:") {
+    //
+    // 1.7.6: Samsung de 2015/2016 (Tizen 2.x, ex.: UN50JS7000): a tela ficava preta depois
+    // do "Continue" do MSX. Suspeita: o certificado do site (Let's Encrypt, raiz de 2015)
+    // nao e aceito por essa TV e a pagina https nem abre. Ela testa o https antes, com um
+    // pedido sincrono (segura a pagina; certificado recusado falha na hora); se falhar,
+    // continua em http. O GitHub Pages libera o pedido (Access-Control-Allow-Origin: *).
+    (function () {
+        var ua = navigator.userAgent || "";
+        if (!/Tizen/i.test(ua) || location.protocol !== "http:") return;
+        if (/Tizen[ \/]2\./i.test(ua)) {
+            try {
+                var teste = new XMLHttpRequest();
+                teste.open("GET", "https://" + location.host + "/CNAME?t=" + Date.now(), false);
+                teste.send(null);
+                if (teste.status !== 200) return;
+            } catch (e) {
+                return;
+            }
+        }
         location.replace("https://" + location.host + location.pathname + location.search + location.hash);
-    }
+    })();
     </script>
     <script>
     // Samsung (Tizen) dentro do MSX: a biblioteca do player nativo da TV (AVPlay). O
@@ -169,11 +187,11 @@
         try { new Function("async function f() { await 0; } let a = 1; const b = 2;"); } catch (e) { moderno = false; }
         if (/[?&]legado=1/.test(location.search)) moderno = false;
         if (!moderno) {
-            document.write('<script src="./main-legado.js?v=1.7.5"><\/script>');
+            document.write('<script src="./main-legado.js?v=1.7.6"><\/script>');
         }
     })();
     </script>
-    <script src="./main.js?v=1.7.5" defer></script>
+    <script src="./main.js?v=1.7.6" defer></script>
 </head>
 <body>
     <!-- Abertura do app (1.4.4): cobre o carregamento ate a tela inicial. Fica fora do
@@ -230,6 +248,15 @@
             if (pct >= 0) barra.style.width = Math.max(4, Math.min(100, pct)) + "%";
         }
         definir("Abrindo...", 8);
+
+        // 1.7.6: TV antiga (app-legado): se o app quebrar durante a abertura, o erro aparece
+        // na tela, para a foto do cliente dizer o que foi.
+        if (/app-legado/.test(document.documentElement.className)) {
+            window.addEventListener("error", function (e) {
+                if (fechada || !e || !e.message) return;
+                etapa.textContent = "Erro: " + e.message + " (" + String(e.filename || "").split("/").pop().split("?")[0] + ":" + (e.lineno || 0) + ")";
+            });
+        }
 
         window.TPAbertura = {
             etapa: function (texto, pct) { if (!fechada) definir(texto, pct); },
