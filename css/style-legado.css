@@ -5595,3 +5595,58 @@ html.video-na-raiz .app-shell::after {
 }
 .login-help-copy { margin: 20px 0 0; font-size: 0.95rem; color: rgba(255, 255, 255, 0.42); }
 .keypad-login { margin-top: 0; }
+
+/* Comunicados e status dos servidores (1.7.7). So flex e margens (TVs antigas). */
+html .comunicado-overlay { z-index: 10039; }
+html .comunicado-dialog { width: 1020px; border-top: 8px solid #38a3ff; }
+html .comunicado-dialog[data-nivel="manutencao"] { border-top-color: #ff5c5c; }
+html .comunicado-dialog[data-nivel="instabilidade"] { border-top-color: #ffd166; }
+html .comunicado-dialog[data-nivel="urgente"] { border-top-color: #ff9051; }
+html .comunicado-nivel {
+    display: inline-block;
+    margin: 0 0 14px;
+    padding: 7px 20px;
+    border-radius: 999px;
+    background: #38a3ff;
+    color: #061019;
+    font-size: 0.9rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+html .comunicado-dialog[data-nivel="manutencao"] .comunicado-nivel { background: #ff5c5c; color: #fff; }
+html .comunicado-dialog[data-nivel="instabilidade"] .comunicado-nivel { background: #ffd166; }
+html .comunicado-dialog[data-nivel="urgente"] .comunicado-nivel { background: #ff9051; }
+html .comunicado-texto {
+    max-height: 520px;
+    margin-top: 18px;
+    overflow-y: auto;
+    color: rgba(255, 255, 255, 0.84);
+    font-size: 1.2rem;
+    line-height: 1.5;
+    word-wrap: break-word;
+}
+html .comunicado-texto p { margin: 0 0 14px; }
+html .comunicado-acoes { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+html .comunicado-acoes .exit-action { -webkit-box-flex: 0; -webkit-flex: 0 1 380px; flex: 0 1 380px; margin: 0 8px; }
+html .comunicado-item {
+    margin-bottom: 18px;
+    padding: 18px 22px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.06);
+    text-align: left;
+    font-size: 1.05rem;
+}
+html .comunicado-item p { margin: 0 0 6px; }
+html .comunicado-item-data { color: rgba(255, 255, 255, 0.55); font-size: 0.9rem; }
+html .comunicado-item-titulo { color: #ffd166; font-weight: 800; }
+html .server-status.is-manutencao { color: #ff8a8a; }
+html .server-status.is-manutencao .server-ponto { background: #ff5c5c; box-shadow: 0 0 10px rgba(255, 92, 92, 0.8); }
+html .server-status.is-instavel { color: #ffe08a; }
+html .server-status.is-instavel .server-ponto { background: #ffd166; }
+html .server-status.is-inativo { color: rgba(255, 255, 255, 0.6); }
+html .server-status.is-inativo .server-ponto { background: #9aa3b2; }
+html .server-card.is-indisponivel .server-name { opacity: 0.6; }
+/* Configuracoes com sete linhas: um pouco mais baixas, para "Sair da conta" caber. */
+html .settings-row > .settings-list > .settings-card { padding-top: 7px; padding-bottom: 7px; }
+html .settings-row > .settings-list > * + * { margin-top: 11px; }

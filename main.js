@@ -10,7 +10,7 @@
     // cada digito vai de 0 a 9 e vira o da esquerda (1.1.9 -> 1.2.0) -
     // e o que mostra, olhando a TV, se a versao nova ja chegou. Ao subir, trocar tambem o
     // ?v= de index.html e de msx/menu.json.
-    const APP_VERSION = "1.7.6";
+    const APP_VERSION = "1.7.7";
 
     // TVs antigas (Samsung 2018, Chromium 56) nao tem String.padStart/padEnd (Chrome 57).
     // Sem eles a formatacao de horario quebrava o desenho do catalogo: categorias, canais,
@@ -235,6 +235,12 @@
             title: "Renovar acesso",
             subtitle: "Mostra o QR Code para renovar seu plano pelo celular.",
             badge: "PAG",
+        },
+        {
+            id: "comunicados",
+            title: "Comunicados",
+            subtitle: "Avisos da Tropical Play dos últimos dias.",
+            badge: "MSG",
         },
         {
             id: "parental",
@@ -781,6 +787,7 @@
         appHidden = false;
         state.network.dismissed = false;
         syncScreenSaverState();
+        consultarComunicados(true);
 
         if (pendingSessionRestore) {
             pendingSessionRestore = false;
@@ -958,6 +965,12 @@
         dom.exitOverlay = document.getElementById("exitOverlay");
         dom.senhaOverlay = document.getElementById("senhaParentalOverlay");
         dom.renovacaoOverlay = document.getElementById("renovacaoOverlay");
+        dom.comunicadoOverlay = document.getElementById("comunicadoOverlay");
+        dom.comunicadoQuadro = document.getElementById("comunicadoQuadro");
+        dom.comunicadoNivel = document.getElementById("comunicadoNivel");
+        dom.comunicadoTitulo = document.getElementById("comunicadoTitulo");
+        dom.comunicadoTexto = document.getElementById("comunicadoTexto");
+        dom.comunicadoAcoes = document.getElementById("comunicadoAcoes");
         dom.renovacaoTitulo = document.getElementById("renovacaoTitulo");
         dom.renovacaoTexto = document.getElementById("renovacaoTexto");
         dom.renovacaoQr = document.getElementById("renovacaoQr");
@@ -1376,6 +1389,16 @@
         // 1.5.0: botoes dos avisos (codigo em outro aparelho, sair do app, canal travado)
         // nao tinham etiqueta de mouse/toque: no iPad o toque nao fazia nada e o aviso de
         // "codigo em outro dispositivo" prendia o cliente. O toque escolhe o botao e da OK.
+        // Comunicado (1.7.7): so os botoes respondem; tocar fora nao fecha sem querer.
+        if (comunicadoAberto) {
+            event.preventDefault();
+            const botaoDoComunicado = event.target && event.target.closest ? event.target.closest("#comunicadoAcoes .exit-action") : null;
+            if (botaoDoComunicado) {
+                comunicadoAberto.indice = Array.prototype.indexOf.call(botaoDoComunicado.parentNode.children, botaoDoComunicado);
+                executarBotaoDoComunicado();
+            }
+            return;
+        }
         // Quadro de renovacao: tocar em qualquer lugar fecha (o QR e so para o celular ler).
         if (state.renovacaoAberta) {
             event.preventDefault();
@@ -1800,6 +1823,18 @@
             return;
         }
 
+        // 1.7.7: servidor em manutencao nao e conectado; vai para a escolha, com o aviso.
+        iniciarComunicados();
+        if (savedServer) {
+            await esperarComunicados();
+            if (servidorBloqueado(savedServer)) {
+                hideLoading();
+                setScreen("servers");
+                abrirAvisoDeServidor(savedServer);
+                return;
+            }
+        }
+
         if (savedServer) {
             state.selectedServer = savedServer;
             etapaDaAbertura("Carregando canais e filmes...", 70);
@@ -1821,6 +1856,16 @@
     }
 
     function onKeyDown(event) {
+        if (comunicadoAberto) {
+            const comunicadoAction = normalizeKey(event);
+            if (!comunicadoAction) {
+                return;
+            }
+            consumeKeyEvent(event);
+            teclasDoComunicado(comunicadoAction);
+            return;
+        }
+
         if (state.renovacaoAberta) {
             const renovacaoAction = normalizeKey(event);
             if (!renovacaoAction) {
@@ -3290,6 +3335,7 @@
         localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(profile));
         localStorage.removeItem(STORAGE_KEYS.selectedServer);
         startSessionHeartbeat(code);
+        iniciarComunicados();
         state.serverIndex = 0;
         if (isMediaHubProfile(profile)) {
             setScreen("media");
@@ -3735,6 +3781,13 @@
         }
 
         showLoading("Conectando ao servidor...");
+        await esperarComunicados();
+        if (servidorBloqueado(server)) {
+            hideLoading();
+            renderServerScreen();
+            abrirAvisoDeServidor(server);
+            return;
+        }
         try {
             const parsedServer = parseServer(server);
             if (!state.profile.isDemo) {
@@ -7315,6 +7368,11 @@
             return;
         }
 
+        if (actionId === "comunicados") {
+            abrirHistoricoDeComunicados();
+            return;
+        }
+
         if (actionId === "renovar") {
             abrirRenovacao(false);
             return;
@@ -7424,6 +7482,9 @@
         if (screen === "home") {
             sincronizarDadosAoEntrar();
             avisarVencimentoSePerto();
+        }
+        if (screen === "servers" && Date.now() - comunicados.em > 20000) {
+            consultarComunicados(false);
         }
         if (screen !== "splash") {
             etapaDaAbertura(null, -1, true);
@@ -8155,7 +8216,7 @@
             .map(function (server) {
                 const status = statusDoServidorNaTela(server);
                 return (
-                    '<div class="server-card">' +
+                    '<div class="server-card' + (servidorBloqueado(server) ? " is-indisponivel" : "") + '">' +
                     '<div class="server-texto">' +
                     '<p class="server-name">' +
                     escapeHtml(server.name || "Servidor") +
@@ -11973,6 +12034,374 @@
         abrirRenovacao(true);
     }
 
+    // ---- Comunicados e status dos servidores (1.7.7) ----------------------------------
+    // Publicados no painel (Central de Comunicados) e servidos pelo Firebase, rota
+    // /msx/comunicados do projeto MSX: funciona mesmo com os servidores de canais fora do
+    // ar. Se a consulta falhar, o app segue como se nao houvesse aviso nenhum.
+    const API_COMUNICADOS = (function () {
+        const padrao = "https://tropicalplaymsx.web.app/msx/comunicados";
+        // So para testar no computador, contra o emulador.
+        if (window.location.hostname !== "localhost") return padrao;
+        try { return localStorage.getItem("tropical.apiComunicados") || padrao; } catch (e) { return padrao; }
+    })();
+    const COMUNICADOS_A_CADA_MS = 150000;
+    const CHAVE_COMUNICADOS_LIDOS = "tropical.comunicadosLidos";
+    const CHAVE_COMUNICADOS_PENDENTES = "tropical.comunicadosPendentes";
+    const NIVEIS_DE_COMUNICADO = {
+        informativo: "Informativo",
+        manutencao: "Manutenção",
+        instabilidade: "Instabilidade",
+        urgente: "Urgente",
+    };
+    const STATUS_DO_PAINEL = {
+        manutencao: { estado: "manutencao", rotulo: "Em manutenção", detalhe: "Temporariamente indisponível. Escolha outro servidor." },
+        instavel: { estado: "instavel", rotulo: "Instabilidade", detalhe: "Funcionando, mas pode apresentar falhas ou lentidão." },
+        inativo: { estado: "inativo", rotulo: "Inativo", detalhe: "Este servidor foi desativado." },
+    };
+
+    const comunicados = { servidores: [], lista: [], em: 0, diferenca: 0, pedido: null };
+    // Fechados com Voltar: nao repetem agora, mas voltam na proxima abertura do app.
+    const comunicadosAdiados = Object.create(null);
+    let comunicadoAberto = null;
+    let relogioDosComunicados = null;
+
+    function codigoDoCliente() {
+        return String(state.code || (state.profile && state.profile.userNumber) || "").trim();
+    }
+
+    function comunicadosLidos() {
+        const tudo = safeJsonParse(localStorage.getItem(CHAVE_COMUNICADOS_LIDOS)) || {};
+        return Array.isArray(tudo[codigoDoCliente()]) ? tudo[codigoDoCliente()] : [];
+    }
+
+    function guardarLidos(ids) {
+        try {
+            const tudo = safeJsonParse(localStorage.getItem(CHAVE_COMUNICADOS_LIDOS)) || {};
+            const juntos = comunicadosLidos();
+            ids.forEach(function (id) {
+                if (juntos.indexOf(id) < 0) juntos.push(id);
+            });
+            tudo[codigoDoCliente()] = juntos.slice(-80);
+            localStorage.setItem(CHAVE_COMUNICADOS_LIDOS, JSON.stringify(tudo));
+        } catch (error) {
+            console.log("Comunicado lido nao guardado:", error);
+        }
+    }
+
+    function pedirComunicados(parametros) {
+        const controle = typeof AbortController === "function" ? new AbortController() : null;
+        const corte = controle ? setTimeout(function () { controle.abort(); }, 8000) : null;
+        return fetch(API_COMUNICADOS + (parametros || ""), { signal: controle ? controle.signal : undefined })
+            .then(function (resposta) { return resposta.json(); })
+            .then(function (dados) {
+                if (!dados || dados.ok !== true) throw new Error("resposta invalida");
+                return dados;
+            })
+            .then(
+                function (dados) { if (corte) clearTimeout(corte); return dados; },
+                function (erro) { if (corte) clearTimeout(corte); throw erro; }
+            );
+    }
+
+    // comCodigo: pede tambem o que este cliente ja confirmou em outros aparelhos. So na
+    // abertura e na volta ao app; as consultas do relogio nao precisam.
+    function consultarComunicados(comCodigo) {
+        if (!state.profile || state.profile.isDemo || typeof fetch !== "function") {
+            return Promise.resolve();
+        }
+        if (comunicados.pedido) return comunicados.pedido;
+        const codigo = codigoDoCliente();
+        comunicados.pedido = pedirComunicados(comCodigo && codigo ? "?code=" + encodeURIComponent(codigo) : "")
+            .then(function (dados) {
+                comunicados.servidores = Array.isArray(dados.servidores) ? dados.servidores : [];
+                comunicados.lista = Array.isArray(dados.comunicados) ? dados.comunicados : [];
+                comunicados.diferenca = (Number(dados.agora) || Date.now()) - Date.now();
+                comunicados.em = Date.now();
+                if (Array.isArray(dados.lidos) && dados.lidos.length && codigo === codigoDoCliente()) {
+                    guardarLidos(dados.lidos);
+                }
+                reenviarPendentes();
+                if (state.screen === "servers" && !state.loading) renderServerScreen();
+                mostrarComunicadoSeHouver();
+            })
+            .catch(function (error) {
+                console.log("Comunicados indisponiveis:", error);
+            })
+            .then(function () { comunicados.pedido = null; });
+        return comunicados.pedido;
+    }
+
+    function iniciarComunicados() {
+        consultarComunicados(true);
+        if (relogioDosComunicados) return;
+        // O relogio curto so olha se ja da para mostrar (o cliente saiu do video, fechou
+        // outro aviso...); a consulta na rede e a cada COMUNICADOS_A_CADA_MS.
+        relogioDosComunicados = window.setInterval(function () {
+            if (!state.profile || isDocumentHidden()) return;
+            if (Date.now() - comunicados.em > COMUNICADOS_A_CADA_MS && Date.now() - (comunicados.tentado || 0) > 60000) {
+                comunicados.tentado = Date.now();
+                consultarComunicados(false);
+            }
+            mostrarComunicadoSeHouver();
+        }, 5000);
+    }
+
+    // Antes de conectar a um servidor: o status precisa ser recente, mas uma API lenta
+    // nunca segura o cliente mais que 2,5 segundos.
+    function esperarComunicados() {
+        if (Date.now() - comunicados.em < 30000) return Promise.resolve();
+        return Promise.race([
+            consultarComunicados(false),
+            new Promise(function (resolve) { setTimeout(resolve, 2500); }),
+        ]);
+    }
+
+    function mesmoServidor(id, nome, server) {
+        const meuId = String((server && (server.serverId || server.id)) || "");
+        if (meuId && id === meuId) return true;
+        const limpar = function (t) { return String(t || "").trim().toLowerCase(); };
+        // Cadastro antigo, sem o id do servidor: so resta o nome.
+        return /^server(-\d+)?$/.test(meuId) && Boolean(limpar(nome)) && limpar(nome) === limpar(server.name);
+    }
+
+    function statusDoPainel(server) {
+        const achado = comunicados.servidores.filter(function (s) { return mesmoServidor(s.id, s.nome, server); })[0];
+        return achado ? achado.status : "";
+    }
+
+    function servidorBloqueado(server) {
+        const status = statusDoPainel(server);
+        return status === "manutencao" || status === "inativo";
+    }
+
+    function nomeDoServidorNoPainel(id) {
+        const achado = comunicados.servidores.filter(function (s) { return s.id === id; })[0];
+        return achado ? achado.nome : "";
+    }
+
+    function comunicadoVale(c) {
+        return !c.fim || c.fim > Date.now() + comunicados.diferenca;
+    }
+
+    function comunicadoDoServidor(c, server) {
+        return (c.servidores || []).some(function (id) { return mesmoServidor(id, nomeDoServidorNoPainel(id), server); });
+    }
+
+    function servidoresLivres(menos) {
+        return currentServers().filter(function (server) {
+            if (menos && String(server.serverId) === String(menos.serverId || menos.id)) return false;
+            if (servidorBloqueado(server)) return false;
+            const estado = statusDoServidorNaTela(server).estado;
+            return estado !== "fora" && estado !== "erro" && estado !== "vencido";
+        });
+    }
+
+    function podeMostrarComunicado(c) {
+        if (state.screen === "splash" || state.screen === "code" || state.screen === "payment") return false;
+        if (comunicadoAberto || state.loading || !state.profile) return false;
+        if (state.renovacaoAberta || state.senhaParental.open || state.exitPrompt.open) return false;
+        if (state.sessionConflict.open || state.network.offline || state.resumePrompt.open || state.searchPrompt.open) return false;
+        if (state.media.inputPrompt.open) return false;
+        // Assistindo: so o urgente interrompe. Os outros esperam o cliente sair do video.
+        return !state.player.open || c.nivel === "urgente";
+    }
+
+    function mostrarComunicadoSeHouver() {
+        if (comunicadoAberto || !comunicados.lista.length) return;
+        const lidos = comunicadosLidos();
+        const fila = comunicados.lista
+            .filter(function (c) {
+                if (!comunicadoVale(c) || lidos.indexOf(c.id) >= 0 || comunicadosAdiados[c.id]) return false;
+                if (c.publico !== "servidores") return true;
+                return Boolean(state.selectedServer) && comunicadoDoServidor(c, state.selectedServer);
+            })
+            .filter(podeMostrarComunicado)
+            .sort(function (a, b) {
+                return (b.nivel === "urgente" ? 1 : 0) - (a.nivel === "urgente" ? 1 : 0) || a.inicio - b.inicio;
+            });
+        if (fila.length) abrirComunicado(fila[0]);
+    }
+
+    function abrirComunicado(c) {
+        const botoes = [];
+        let texto = c.mensagem;
+        if (c.botaoAcao === "trocar_servidor") {
+            if (servidoresLivres(state.selectedServer).length) {
+                botoes.push({ id: "trocar", titulo: c.botaoTexto || "Trocar de servidor" });
+            } else if (c.manutencaoDe) {
+                texto = textoDeBloqueio(nomeDoServidorNoPainel(c.manutencaoDe), false);
+            }
+        } else if (c.botaoAcao === "renovar") {
+            botoes.push({ id: "renovar", titulo: c.botaoTexto || "Renovar acesso" });
+        }
+        botoes.push({ id: "lido", titulo: c.exigeConfirmacao ? "Li e entendi" : "Fechar" });
+        mostrarQuadro({ comunicado: c, nivel: c.nivel, titulo: c.titulo, texto: texto, botoes: botoes, indice: botoes.length - 1 });
+        avisarComunicado(c.id, "visto");
+    }
+
+    function textoDeBloqueio(nome, temOutro) {
+        const inicio = "O servidor " + (nome || "escolhido").trim() + " está temporariamente em manutenção.\n\n";
+        return inicio + (temOutro
+            ? "Enquanto nossa equipe trabalha para restabelecer o serviço, você pode continuar assistindo normalmente utilizando outro servidor disponível.\n\nAgradecemos pela compreensão!"
+            : "Nossa equipe está trabalhando para restabelecer o serviço. Tente novamente mais tarde.\n\nAgradecemos pela compreensão!");
+    }
+
+    // Tentou entrar num servidor parado: aparece sempre, mesmo ja lido.
+    function abrirAvisoDeServidor(server) {
+        const inativo = statusDoPainel(server) === "inativo";
+        const temOutro = servidoresLivres(server).length > 0;
+        const ligado = inativo ? null : comunicados.lista.filter(function (c) {
+            return comunicadoVale(c) && c.manutencaoDe && comunicadoDoServidor(c, server);
+        })[0] || null;
+        const botoes = [];
+        if (temOutro) botoes.push({ id: "trocar", titulo: "Trocar de servidor" });
+        botoes.push({ id: "lido", titulo: "Li e entendi" });
+        const padrao = inativo
+            ? "O servidor " + String(server.name || "").trim() + " foi desativado." + (temOutro ? " Escolha outro servidor para continuar assistindo." : " Fale com o suporte.")
+            : textoDeBloqueio(server.name, temOutro);
+        mostrarQuadro({
+            comunicado: ligado,
+            nivel: inativo ? "informativo" : "manutencao",
+            titulo: ligado ? ligado.titulo : inativo ? "Servidor inativo" : "Servidor em manutenção",
+            texto: ligado && temOutro ? ligado.mensagem : padrao,
+            botoes: botoes,
+            indice: 0,
+        });
+        if (ligado) avisarComunicado(ligado.id, "visto");
+    }
+
+    function mostrarQuadro(quadro) {
+        if (!dom.comunicadoOverlay) return;
+        quadro.desde = Date.now();
+        comunicadoAberto = quadro;
+        cancelFavoriteHold();
+        dom.comunicadoQuadro.setAttribute("data-nivel", quadro.nivel || "informativo");
+        dom.comunicadoNivel.textContent = quadro.rotulo || NIVEIS_DE_COMUNICADO[quadro.nivel] || "Tropical Play";
+        dom.comunicadoTitulo.textContent = quadro.titulo;
+        dom.comunicadoTexto.innerHTML = quadro.html || String(quadro.texto || "").split("\n").map(function (linha) {
+            return linha.trim() ? "<p>" + escapeHtml(linha) + "</p>" : "";
+        }).join("");
+        dom.comunicadoTexto.scrollTop = 0;
+        desenharBotoesDoComunicado();
+        dom.comunicadoOverlay.classList.remove("hidden");
+    }
+
+    function desenharBotoesDoComunicado() {
+        dom.comunicadoAcoes.innerHTML = comunicadoAberto.botoes.map(function (botao, i) {
+            return '<button aria-hidden="true" role="presentation" tabindex="-1" type="button" class="exit-action' +
+                (i === comunicadoAberto.indice ? " is-focused" : "") + '">' + escapeHtml(botao.titulo) + "</button>";
+        }).join("");
+    }
+
+    function fecharComunicado() {
+        comunicadoAberto = null;
+        if (dom.comunicadoOverlay) dom.comunicadoOverlay.classList.add("hidden");
+    }
+
+    function teclasDoComunicado(action) {
+        const aberto = comunicadoAberto;
+        if (action.type === "left" || action.type === "right") {
+            const novo = aberto.indice + (action.type === "left" ? -1 : 1);
+            aberto.indice = Math.max(0, Math.min(aberto.botoes.length - 1, novo));
+            desenharBotoesDoComunicado();
+        } else if (action.type === "up" || action.type === "down") {
+            dom.comunicadoTexto.scrollTop += action.type === "up" ? -90 : 90;
+        } else if (action.type === "enter") {
+            executarBotaoDoComunicado();
+        } else if (action.type === "back" || action.type === "stop") {
+            if (aberto.comunicado) comunicadosAdiados[aberto.comunicado.id] = true;
+            fecharComunicado();
+        }
+    }
+
+    function executarBotaoDoComunicado() {
+        const aberto = comunicadoAberto;
+        // O aviso pode surgir no meio de um OK dado em outra coisa: nao vale como leitura.
+        if (!aberto || Date.now() - aberto.desde < 700) return;
+        const botao = aberto.botoes[aberto.indice];
+        const c = aberto.comunicado;
+        if (!botao) return;
+        fecharComunicado();
+        if (c && botao.id === "lido") {
+            guardarLidos([c.id]);
+            if (c.exigeConfirmacao) avisarComunicado(c.id, "lido");
+        } else if (c) {
+            // Usou o outro botao sem confirmar: nao insiste agora, so na proxima abertura.
+            comunicadosAdiados[c.id] = true;
+        }
+        if (botao.id === "trocar") {
+            if (c) avisarComunicado(c.id, "trocar");
+            irParaServidorLivre();
+        } else if (botao.id === "renovar") {
+            abrirRenovacao(false);
+        }
+    }
+
+    function irParaServidorLivre() {
+        const livre = servidoresLivres(state.selectedServer)[0];
+        const posicao = livre ? currentServers().indexOf(livre) : -1;
+        if (posicao >= 0) state.serverIndex = posicao;
+        if (state.player.open) closePlayer();
+        setScreen("servers");
+    }
+
+    function abrirHistoricoDeComunicados() {
+        const codigo = codigoDoCliente();
+        showLoading("Carregando comunicados...");
+        pedirComunicados("?historico=1&code=" + encodeURIComponent(codigo))
+            .then(function (dados) {
+                hideLoading();
+                const lista = Array.isArray(dados.historico) ? dados.historico : [];
+                mostrarQuadro({
+                    comunicado: null,
+                    nivel: "informativo",
+                    rotulo: "Últimos 60 dias",
+                    titulo: "Comunicados",
+                    html: lista.length
+                        ? lista.map(function (c) {
+                            return '<div class="comunicado-item"><p class="comunicado-item-data">' + escapeHtml(dataCurta(c.inicio)) + " - " +
+                                escapeHtml(NIVEIS_DE_COMUNICADO[c.nivel] || "") + '</p><p class="comunicado-item-titulo">' + escapeHtml(c.titulo) +
+                                "</p><p>" + escapeHtml(c.mensagem).replace(/\n+/g, "<br>") + "</p></div>";
+                        }).join("")
+                        : "<p>Nenhum comunicado recente.</p>",
+                    botoes: [{ id: "fechar", titulo: "Fechar" }],
+                    indice: 0,
+                });
+            })
+            .catch(function () {
+                hideLoading();
+                showToast("Não foi possível carregar os comunicados agora.", "error");
+            });
+    }
+
+    function avisarComunicado(id, acao) {
+        const codigo = codigoDoCliente();
+        if (!codigo || (state.profile && state.profile.isDemo)) return;
+        const corpo = { id: id, acao: acao, code: codigo, plataforma: SESSION_PLATFORM_LABEL };
+        enviarLeitura(corpo).catch(function () {
+            // Sem internet agora: so a confirmacao vale a pena tentar de novo depois.
+            if (acao !== "lido") return;
+            const pendentes = safeJsonParse(localStorage.getItem(CHAVE_COMUNICADOS_PENDENTES)) || [];
+            pendentes.push(corpo);
+            try { localStorage.setItem(CHAVE_COMUNICADOS_PENDENTES, JSON.stringify(pendentes.slice(-20))); } catch (error) {}
+        });
+    }
+
+    function enviarLeitura(corpo) {
+        return fetch(API_COMUNICADOS, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify(corpo),
+        });
+    }
+
+    function reenviarPendentes() {
+        const pendentes = safeJsonParse(localStorage.getItem(CHAVE_COMUNICADOS_PENDENTES));
+        if (!Array.isArray(pendentes) || !pendentes.length) return;
+        localStorage.removeItem(CHAVE_COMUNICADOS_PENDENTES);
+        pendentes.forEach(function (corpo) { enviarLeitura(corpo).catch(function () {}); });
+    }
+
     // ---- Status dos servidores (1.5.4) -----------------------------------------------
     // Na tela de escolher o servidor cada um mostra se esta online ou, quando nao entra,
     // o motivo provavel: vencido, bloqueado/desativado no painel, telas em uso, possivel
@@ -12046,7 +12475,7 @@
                 detalhe: "Todas as telas deste acesso estao sendo usadas. Feche em outro aparelho se nao abrir.",
             };
         }
-        return { estado: "online", rotulo: "Online", detalhe: "" };
+        return { estado: "online", rotulo: "Operacional", detalhe: "" };
     }
 
     async function verificarServidor(server) {
@@ -12057,7 +12486,7 @@
             return { estado: "erro", rotulo: "Cadastro incompleto", detalhe: "O endereco deste servidor esta incorreto. Fale com o suporte." };
         }
         if (parsed.isDemo) {
-            return { estado: "online", rotulo: "Online", detalhe: "" };
+            return { estado: "online", rotulo: "Operacional", detalhe: "" };
         }
         const url =
             parsed.baseUrl +
@@ -12144,6 +12573,11 @@
     }
 
     function statusDoServidorNaTela(server) {
+        // 1.7.7: o status definido no painel vale mais que a checagem automatica.
+        const doPainel = statusDoPainel(server);
+        if (doPainel && STATUS_DO_PAINEL[doPainel]) {
+            return STATUS_DO_PAINEL[doPainel];
+        }
         let chave;
         try {
             chave = chaveDoServidor(parseServer(server));

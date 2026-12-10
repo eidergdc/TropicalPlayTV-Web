@@ -10,7 +10,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return;
   }
   window.TP_APP_RODANDO = true;
-  var APP_VERSION = "1.7.6";
+  var APP_VERSION = "1.7.7";
   function completarTexto(texto, tamanho, enchimento, noInicio) {
     texto = String(texto);
     tamanho = tamanho >> 0;
@@ -210,6 +210,11 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     title: "Renovar acesso",
     subtitle: "Mostra o QR Code para renovar seu plano pelo celular.",
     badge: "PAG"
+  }, {
+    id: "comunicados",
+    title: "Comunicados",
+    subtitle: "Avisos da Tropical Play dos últimos dias.",
+    badge: "MSG"
   }, {
     id: "parental",
     title: "Controle parental",
@@ -834,6 +839,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     appHidden = false;
     state.network.dismissed = false;
     syncScreenSaverState();
+    consultarComunicados(true);
     if (pendingSessionRestore) {
       pendingSessionRestore = false;
       clearPendingSessionRestoreWatch();
@@ -972,6 +978,12 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     dom.exitOverlay = document.getElementById("exitOverlay");
     dom.senhaOverlay = document.getElementById("senhaParentalOverlay");
     dom.renovacaoOverlay = document.getElementById("renovacaoOverlay");
+    dom.comunicadoOverlay = document.getElementById("comunicadoOverlay");
+    dom.comunicadoQuadro = document.getElementById("comunicadoQuadro");
+    dom.comunicadoNivel = document.getElementById("comunicadoNivel");
+    dom.comunicadoTitulo = document.getElementById("comunicadoTitulo");
+    dom.comunicadoTexto = document.getElementById("comunicadoTexto");
+    dom.comunicadoAcoes = document.getElementById("comunicadoAcoes");
     dom.renovacaoTitulo = document.getElementById("renovacaoTitulo");
     dom.renovacaoTexto = document.getElementById("renovacaoTexto");
     dom.renovacaoQr = document.getElementById("renovacaoQr");
@@ -1323,6 +1335,15 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
         activateCatalogItem(canal);
         return;
       }
+    }
+    if (comunicadoAberto) {
+      event.preventDefault();
+      var botaoDoComunicado = event.target && event.target.closest ? event.target.closest("#comunicadoAcoes .exit-action") : null;
+      if (botaoDoComunicado) {
+        comunicadoAberto.indice = Array.prototype.indexOf.call(botaoDoComunicado.parentNode.children, botaoDoComunicado);
+        executarBotaoDoComunicado();
+      }
+      return;
     }
     if (state.renovacaoAberta) {
       event.preventDefault();
@@ -1706,37 +1727,63 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
             showToast("Acesso restaurado.", "success");
             return _context2.a(2);
           case 7:
+            iniciarComunicados();
             if (!savedServer) {
-              _context2.n = 11;
+              _context2.n = 9;
+              break;
+            }
+            _context2.n = 8;
+            return esperarComunicados();
+          case 8:
+            if (!servidorBloqueado(savedServer)) {
+              _context2.n = 9;
+              break;
+            }
+            hideLoading();
+            setScreen("servers");
+            abrirAvisoDeServidor(savedServer);
+            return _context2.a(2);
+          case 9:
+            if (!savedServer) {
+              _context2.n = 13;
               break;
             }
             state.selectedServer = savedServer;
             etapaDaAbertura("Carregando canais e filmes...", 70);
-            _context2.p = 8;
-            _context2.n = 9;
+            _context2.p = 10;
+            _context2.n = 11;
             return loadHomeData();
-          case 9:
+          case 11:
             etapaDaAbertura("Quase pronto...", 92);
             hideLoading();
             setScreen("home");
             showToast("Sessao restaurada.", "success");
             return _context2.a(2);
-          case 10:
-            _context2.p = 10;
+          case 12:
+            _context2.p = 12;
             _t2 = _context2.v;
             console.log("Failed to restore server session:", _t2);
             state.selectedServer = null;
-          case 11:
+          case 13:
             hideLoading();
             setScreen("servers");
-          case 12:
+          case 14:
             return _context2.a(2);
         }
-      }, _callee2, null, [[8, 10]]);
+      }, _callee2, null, [[10, 12]]);
     }));
     return _restoreSession.apply(this, arguments);
   }
   function onKeyDown(event) {
+    if (comunicadoAberto) {
+      var comunicadoAction = normalizeKey(event);
+      if (!comunicadoAction) {
+        return;
+      }
+      consumeKeyEvent(event);
+      teclasDoComunicado(comunicadoAction);
+      return;
+    }
     if (state.renovacaoAberta) {
       var renovacaoAction = normalizeKey(event);
       if (!renovacaoAction) {
@@ -3076,6 +3123,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(profile));
     localStorage.removeItem(STORAGE_KEYS.selectedServer);
     startSessionHeartbeat(code);
+    iniciarComunicados();
     state.serverIndex = 0;
     if (isMediaHubProfile(profile)) {
       setScreen("media");
@@ -3581,35 +3629,47 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
             return _context9.a(2);
           case 1:
             showLoading("Conectando ao servidor...");
-            _context9.p = 2;
-            parsedServer = parseServer(server);
-            if (state.profile.isDemo) {
+            _context9.n = 2;
+            return esperarComunicados();
+          case 2:
+            if (!servidorBloqueado(server)) {
               _context9.n = 3;
               break;
             }
-            _context9.n = 3;
-            return authenticateServer(parsedServer);
+            hideLoading();
+            renderServerScreen();
+            abrirAvisoDeServidor(server);
+            return _context9.a(2);
           case 3:
+            _context9.p = 3;
+            parsedServer = parseServer(server);
+            if (state.profile.isDemo) {
+              _context9.n = 4;
+              break;
+            }
+            _context9.n = 4;
+            return authenticateServer(parsedServer);
+          case 4:
             state.selectedServer = parsedServer;
             localStorage.setItem(STORAGE_KEYS.selectedServer, JSON.stringify(parsedServer));
-            _context9.n = 4;
+            _context9.n = 5;
             return loadHomeData();
-          case 4:
+          case 5:
             hideLoading();
             setScreen("home");
             showToast("Servidor conectado com sucesso.", "success");
-            _context9.n = 7;
+            _context9.n = 8;
             break;
-          case 5:
-            _context9.p = 5;
+          case 6:
+            _context9.p = 6;
             _t7 = _context9.v;
             hideLoading();
             console.log("Server select failed:", _t7);
-            _context9.n = 6;
+            _context9.n = 7;
             return verificarServidor(server).catch(function () {
               return null;
             });
-          case 6:
+          case 7:
             resultado = _context9.v;
             if (resultado && resultado.estado !== "online") {
               showToast(resultado.rotulo + ". " + (resultado.detalhe || ""), "error");
@@ -3626,10 +3686,10 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
             } else {
               showToast(_t7.message || "Falha ao conectar ao servidor selecionado.", "error");
             }
-          case 7:
+          case 8:
             return _context9.a(2);
         }
-      }, _callee9, null, [[2, 5]]);
+      }, _callee9, null, [[3, 6]]);
     }));
     return _selectServer.apply(this, arguments);
   }
@@ -6959,29 +7019,36 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
             }
             return _context24.a(2);
           case 4:
-            if (!(actionId === "renovar")) {
+            if (!(actionId === "comunicados")) {
               _context24.n = 5;
+              break;
+            }
+            abrirHistoricoDeComunicados();
+            return _context24.a(2);
+          case 5:
+            if (!(actionId === "renovar")) {
+              _context24.n = 6;
               break;
             }
             abrirRenovacao(false);
             return _context24.a(2);
-          case 5:
+          case 6:
             if (!(actionId === "limpar")) {
-              _context24.n = 7;
+              _context24.n = 8;
               break;
             }
             if (!(!confirmacaoDeLimpeza || Date.now() - confirmacaoDeLimpeza > 5000)) {
-              _context24.n = 6;
+              _context24.n = 7;
               break;
             }
             confirmacaoDeLimpeza = Date.now();
             showToast("Pressione OK de novo para apagar a lista de assistidos.", "success");
             return _context24.a(2);
-          case 6:
+          case 7:
             confirmacaoDeLimpeza = 0;
             limparAssistidos();
             return _context24.a(2);
-          case 7:
+          case 8:
             if (actionId === "logout") {
               controleParentalLiberado = false;
               limparFiltroAdulto();
@@ -6989,7 +7056,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
               setScreen("code");
               showToast("Sessao removida desta TV.", "success");
             }
-          case 8:
+          case 9:
             return _context24.a(2);
         }
       }, _callee24);
@@ -7078,6 +7145,9 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     if (screen === "home") {
       sincronizarDadosAoEntrar();
       avisarVencimentoSePerto();
+    }
+    if (screen === "servers" && Date.now() - comunicados.em > 20000) {
+      consultarComunicados(false);
     }
     if (screen !== "splash") {
       etapaDaAbertura(null, -1, true);
@@ -7568,7 +7638,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     }
     dom.serverList.innerHTML = servers.map(function (server) {
       var status = statusDoServidorNaTela(server);
-      return '<div class="server-card">' + '<div class="server-texto">' + '<p class="server-name">' + escapeHtml(server.name || "Servidor") + "</p>" + '<p class="server-status is-' + escapeHtml(status.estado) + '"><span class="server-ponto"></span>' + escapeHtml(status.rotulo) + "</p>" + (status.detalhe ? '<p class="server-detalhe">' + escapeHtml(status.detalhe) + "</p>" : "") + "</div></div>";
+      return '<div class="server-card' + (servidorBloqueado(server) ? " is-indisponivel" : "") + '">' + '<div class="server-texto">' + '<p class="server-name">' + escapeHtml(server.name || "Servidor") + "</p>" + '<p class="server-status is-' + escapeHtml(status.estado) + '"><span class="server-ponto"></span>' + escapeHtml(status.rotulo) + "</p>" + (status.detalhe ? '<p class="server-detalhe">' + escapeHtml(status.detalhe) + "</p>" : "") + "</div></div>";
     }).join("");
     verificarServidoresDaTela();
     dom.serverNodes = Array.from(dom.serverList.querySelectorAll(".server-card"));
@@ -10348,6 +10418,381 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     }
     abrirRenovacao(true);
   }
+  var API_COMUNICADOS = function () {
+    var padrao = "https://tropicalplaymsx.web.app/msx/comunicados";
+    if (window.location.hostname !== "localhost") return padrao;
+    try {
+      return localStorage.getItem("tropical.apiComunicados") || padrao;
+    } catch (e) {
+      return padrao;
+    }
+  }();
+  var COMUNICADOS_A_CADA_MS = 150000;
+  var CHAVE_COMUNICADOS_LIDOS = "tropical.comunicadosLidos";
+  var CHAVE_COMUNICADOS_PENDENTES = "tropical.comunicadosPendentes";
+  var NIVEIS_DE_COMUNICADO = {
+    informativo: "Informativo",
+    manutencao: "Manutenção",
+    instabilidade: "Instabilidade",
+    urgente: "Urgente"
+  };
+  var STATUS_DO_PAINEL = {
+    manutencao: {
+      estado: "manutencao",
+      rotulo: "Em manutenção",
+      detalhe: "Temporariamente indisponível. Escolha outro servidor."
+    },
+    instavel: {
+      estado: "instavel",
+      rotulo: "Instabilidade",
+      detalhe: "Funcionando, mas pode apresentar falhas ou lentidão."
+    },
+    inativo: {
+      estado: "inativo",
+      rotulo: "Inativo",
+      detalhe: "Este servidor foi desativado."
+    }
+  };
+  var comunicados = {
+    servidores: [],
+    lista: [],
+    em: 0,
+    diferenca: 0,
+    pedido: null
+  };
+  var comunicadosAdiados = Object.create(null);
+  var comunicadoAberto = null;
+  var relogioDosComunicados = null;
+  function codigoDoCliente() {
+    return String(state.code || state.profile && state.profile.userNumber || "").trim();
+  }
+  function comunicadosLidos() {
+    var tudo = safeJsonParse(localStorage.getItem(CHAVE_COMUNICADOS_LIDOS)) || {};
+    return Array.isArray(tudo[codigoDoCliente()]) ? tudo[codigoDoCliente()] : [];
+  }
+  function guardarLidos(ids) {
+    try {
+      var tudo = safeJsonParse(localStorage.getItem(CHAVE_COMUNICADOS_LIDOS)) || {};
+      var juntos = comunicadosLidos();
+      ids.forEach(function (id) {
+        if (juntos.indexOf(id) < 0) juntos.push(id);
+      });
+      tudo[codigoDoCliente()] = juntos.slice(-80);
+      localStorage.setItem(CHAVE_COMUNICADOS_LIDOS, JSON.stringify(tudo));
+    } catch (error) {
+      console.log("Comunicado lido nao guardado:", error);
+    }
+  }
+  function pedirComunicados(parametros) {
+    var controle = typeof AbortController === "function" ? new AbortController() : null;
+    var corte = controle ? setTimeout(function () {
+      controle.abort();
+    }, 8000) : null;
+    return fetch(API_COMUNICADOS + (parametros || ""), {
+      signal: controle ? controle.signal : undefined
+    }).then(function (resposta) {
+      return resposta.json();
+    }).then(function (dados) {
+      if (!dados || dados.ok !== true) throw new Error("resposta invalida");
+      return dados;
+    }).then(function (dados) {
+      if (corte) clearTimeout(corte);
+      return dados;
+    }, function (erro) {
+      if (corte) clearTimeout(corte);
+      throw erro;
+    });
+  }
+  function consultarComunicados(comCodigo) {
+    if (!state.profile || state.profile.isDemo || typeof fetch !== "function") {
+      return Promise.resolve();
+    }
+    if (comunicados.pedido) return comunicados.pedido;
+    var codigo = codigoDoCliente();
+    comunicados.pedido = pedirComunicados(comCodigo && codigo ? "?code=" + encodeURIComponent(codigo) : "").then(function (dados) {
+      comunicados.servidores = Array.isArray(dados.servidores) ? dados.servidores : [];
+      comunicados.lista = Array.isArray(dados.comunicados) ? dados.comunicados : [];
+      comunicados.diferenca = (Number(dados.agora) || Date.now()) - Date.now();
+      comunicados.em = Date.now();
+      if (Array.isArray(dados.lidos) && dados.lidos.length && codigo === codigoDoCliente()) {
+        guardarLidos(dados.lidos);
+      }
+      reenviarPendentes();
+      if (state.screen === "servers" && !state.loading) renderServerScreen();
+      mostrarComunicadoSeHouver();
+    }).catch(function (error) {
+      console.log("Comunicados indisponiveis:", error);
+    }).then(function () {
+      comunicados.pedido = null;
+    });
+    return comunicados.pedido;
+  }
+  function iniciarComunicados() {
+    consultarComunicados(true);
+    if (relogioDosComunicados) return;
+    relogioDosComunicados = window.setInterval(function () {
+      if (!state.profile || isDocumentHidden()) return;
+      if (Date.now() - comunicados.em > COMUNICADOS_A_CADA_MS && Date.now() - (comunicados.tentado || 0) > 60000) {
+        comunicados.tentado = Date.now();
+        consultarComunicados(false);
+      }
+      mostrarComunicadoSeHouver();
+    }, 5000);
+  }
+  function esperarComunicados() {
+    if (Date.now() - comunicados.em < 30000) return Promise.resolve();
+    return Promise.race([consultarComunicados(false), new Promise(function (resolve) {
+      setTimeout(resolve, 2500);
+    })]);
+  }
+  function mesmoServidor(id, nome, server) {
+    var meuId = String(server && (server.serverId || server.id) || "");
+    if (meuId && id === meuId) return true;
+    var limpar = function limpar(t) {
+      return String(t || "").trim().toLowerCase();
+    };
+    return /^server(-\d+)?$/.test(meuId) && Boolean(limpar(nome)) && limpar(nome) === limpar(server.name);
+  }
+  function statusDoPainel(server) {
+    var achado = comunicados.servidores.filter(function (s) {
+      return mesmoServidor(s.id, s.nome, server);
+    })[0];
+    return achado ? achado.status : "";
+  }
+  function servidorBloqueado(server) {
+    var status = statusDoPainel(server);
+    return status === "manutencao" || status === "inativo";
+  }
+  function nomeDoServidorNoPainel(id) {
+    var achado = comunicados.servidores.filter(function (s) {
+      return s.id === id;
+    })[0];
+    return achado ? achado.nome : "";
+  }
+  function comunicadoVale(c) {
+    return !c.fim || c.fim > Date.now() + comunicados.diferenca;
+  }
+  function comunicadoDoServidor(c, server) {
+    return (c.servidores || []).some(function (id) {
+      return mesmoServidor(id, nomeDoServidorNoPainel(id), server);
+    });
+  }
+  function servidoresLivres(menos) {
+    return currentServers().filter(function (server) {
+      if (menos && String(server.serverId) === String(menos.serverId || menos.id)) return false;
+      if (servidorBloqueado(server)) return false;
+      var estado = statusDoServidorNaTela(server).estado;
+      return estado !== "fora" && estado !== "erro" && estado !== "vencido";
+    });
+  }
+  function podeMostrarComunicado(c) {
+    if (state.screen === "splash" || state.screen === "code" || state.screen === "payment") return false;
+    if (comunicadoAberto || state.loading || !state.profile) return false;
+    if (state.renovacaoAberta || state.senhaParental.open || state.exitPrompt.open) return false;
+    if (state.sessionConflict.open || state.network.offline || state.resumePrompt.open || state.searchPrompt.open) return false;
+    if (state.media.inputPrompt.open) return false;
+    return !state.player.open || c.nivel === "urgente";
+  }
+  function mostrarComunicadoSeHouver() {
+    if (comunicadoAberto || !comunicados.lista.length) return;
+    var lidos = comunicadosLidos();
+    var fila = comunicados.lista.filter(function (c) {
+      if (!comunicadoVale(c) || lidos.indexOf(c.id) >= 0 || comunicadosAdiados[c.id]) return false;
+      if (c.publico !== "servidores") return true;
+      return Boolean(state.selectedServer) && comunicadoDoServidor(c, state.selectedServer);
+    }).filter(podeMostrarComunicado).sort(function (a, b) {
+      return (b.nivel === "urgente" ? 1 : 0) - (a.nivel === "urgente" ? 1 : 0) || a.inicio - b.inicio;
+    });
+    if (fila.length) abrirComunicado(fila[0]);
+  }
+  function abrirComunicado(c) {
+    var botoes = [];
+    var texto = c.mensagem;
+    if (c.botaoAcao === "trocar_servidor") {
+      if (servidoresLivres(state.selectedServer).length) {
+        botoes.push({
+          id: "trocar",
+          titulo: c.botaoTexto || "Trocar de servidor"
+        });
+      } else if (c.manutencaoDe) {
+        texto = textoDeBloqueio(nomeDoServidorNoPainel(c.manutencaoDe), false);
+      }
+    } else if (c.botaoAcao === "renovar") {
+      botoes.push({
+        id: "renovar",
+        titulo: c.botaoTexto || "Renovar acesso"
+      });
+    }
+    botoes.push({
+      id: "lido",
+      titulo: c.exigeConfirmacao ? "Li e entendi" : "Fechar"
+    });
+    mostrarQuadro({
+      comunicado: c,
+      nivel: c.nivel,
+      titulo: c.titulo,
+      texto: texto,
+      botoes: botoes,
+      indice: botoes.length - 1
+    });
+    avisarComunicado(c.id, "visto");
+  }
+  function textoDeBloqueio(nome, temOutro) {
+    var inicio = "O servidor " + (nome || "escolhido").trim() + " está temporariamente em manutenção.\n\n";
+    return inicio + (temOutro ? "Enquanto nossa equipe trabalha para restabelecer o serviço, você pode continuar assistindo normalmente utilizando outro servidor disponível.\n\nAgradecemos pela compreensão!" : "Nossa equipe está trabalhando para restabelecer o serviço. Tente novamente mais tarde.\n\nAgradecemos pela compreensão!");
+  }
+  function abrirAvisoDeServidor(server) {
+    var inativo = statusDoPainel(server) === "inativo";
+    var temOutro = servidoresLivres(server).length > 0;
+    var ligado = inativo ? null : comunicados.lista.filter(function (c) {
+      return comunicadoVale(c) && c.manutencaoDe && comunicadoDoServidor(c, server);
+    })[0] || null;
+    var botoes = [];
+    if (temOutro) botoes.push({
+      id: "trocar",
+      titulo: "Trocar de servidor"
+    });
+    botoes.push({
+      id: "lido",
+      titulo: "Li e entendi"
+    });
+    var padrao = inativo ? "O servidor " + String(server.name || "").trim() + " foi desativado." + (temOutro ? " Escolha outro servidor para continuar assistindo." : " Fale com o suporte.") : textoDeBloqueio(server.name, temOutro);
+    mostrarQuadro({
+      comunicado: ligado,
+      nivel: inativo ? "informativo" : "manutencao",
+      titulo: ligado ? ligado.titulo : inativo ? "Servidor inativo" : "Servidor em manutenção",
+      texto: ligado && temOutro ? ligado.mensagem : padrao,
+      botoes: botoes,
+      indice: 0
+    });
+    if (ligado) avisarComunicado(ligado.id, "visto");
+  }
+  function mostrarQuadro(quadro) {
+    if (!dom.comunicadoOverlay) return;
+    quadro.desde = Date.now();
+    comunicadoAberto = quadro;
+    cancelFavoriteHold();
+    dom.comunicadoQuadro.setAttribute("data-nivel", quadro.nivel || "informativo");
+    dom.comunicadoNivel.textContent = quadro.rotulo || NIVEIS_DE_COMUNICADO[quadro.nivel] || "Tropical Play";
+    dom.comunicadoTitulo.textContent = quadro.titulo;
+    dom.comunicadoTexto.innerHTML = quadro.html || String(quadro.texto || "").split("\n").map(function (linha) {
+      return linha.trim() ? "<p>" + escapeHtml(linha) + "</p>" : "";
+    }).join("");
+    dom.comunicadoTexto.scrollTop = 0;
+    desenharBotoesDoComunicado();
+    dom.comunicadoOverlay.classList.remove("hidden");
+  }
+  function desenharBotoesDoComunicado() {
+    dom.comunicadoAcoes.innerHTML = comunicadoAberto.botoes.map(function (botao, i) {
+      return '<button aria-hidden="true" role="presentation" tabindex="-1" type="button" class="exit-action' + (i === comunicadoAberto.indice ? " is-focused" : "") + '">' + escapeHtml(botao.titulo) + "</button>";
+    }).join("");
+  }
+  function fecharComunicado() {
+    comunicadoAberto = null;
+    if (dom.comunicadoOverlay) dom.comunicadoOverlay.classList.add("hidden");
+  }
+  function teclasDoComunicado(action) {
+    var aberto = comunicadoAberto;
+    if (action.type === "left" || action.type === "right") {
+      var novo = aberto.indice + (action.type === "left" ? -1 : 1);
+      aberto.indice = Math.max(0, Math.min(aberto.botoes.length - 1, novo));
+      desenharBotoesDoComunicado();
+    } else if (action.type === "up" || action.type === "down") {
+      dom.comunicadoTexto.scrollTop += action.type === "up" ? -90 : 90;
+    } else if (action.type === "enter") {
+      executarBotaoDoComunicado();
+    } else if (action.type === "back" || action.type === "stop") {
+      if (aberto.comunicado) comunicadosAdiados[aberto.comunicado.id] = true;
+      fecharComunicado();
+    }
+  }
+  function executarBotaoDoComunicado() {
+    var aberto = comunicadoAberto;
+    if (!aberto || Date.now() - aberto.desde < 700) return;
+    var botao = aberto.botoes[aberto.indice];
+    var c = aberto.comunicado;
+    if (!botao) return;
+    fecharComunicado();
+    if (c && botao.id === "lido") {
+      guardarLidos([c.id]);
+      if (c.exigeConfirmacao) avisarComunicado(c.id, "lido");
+    } else if (c) {
+      comunicadosAdiados[c.id] = true;
+    }
+    if (botao.id === "trocar") {
+      if (c) avisarComunicado(c.id, "trocar");
+      irParaServidorLivre();
+    } else if (botao.id === "renovar") {
+      abrirRenovacao(false);
+    }
+  }
+  function irParaServidorLivre() {
+    var livre = servidoresLivres(state.selectedServer)[0];
+    var posicao = livre ? currentServers().indexOf(livre) : -1;
+    if (posicao >= 0) state.serverIndex = posicao;
+    if (state.player.open) closePlayer();
+    setScreen("servers");
+  }
+  function abrirHistoricoDeComunicados() {
+    var codigo = codigoDoCliente();
+    showLoading("Carregando comunicados...");
+    pedirComunicados("?historico=1&code=" + encodeURIComponent(codigo)).then(function (dados) {
+      hideLoading();
+      var lista = Array.isArray(dados.historico) ? dados.historico : [];
+      mostrarQuadro({
+        comunicado: null,
+        nivel: "informativo",
+        rotulo: "Últimos 60 dias",
+        titulo: "Comunicados",
+        html: lista.length ? lista.map(function (c) {
+          return '<div class="comunicado-item"><p class="comunicado-item-data">' + escapeHtml(dataCurta(c.inicio)) + " - " + escapeHtml(NIVEIS_DE_COMUNICADO[c.nivel] || "") + '</p><p class="comunicado-item-titulo">' + escapeHtml(c.titulo) + "</p><p>" + escapeHtml(c.mensagem).replace(/\n+/g, "<br>") + "</p></div>";
+        }).join("") : "<p>Nenhum comunicado recente.</p>",
+        botoes: [{
+          id: "fechar",
+          titulo: "Fechar"
+        }],
+        indice: 0
+      });
+    }).catch(function () {
+      hideLoading();
+      showToast("Não foi possível carregar os comunicados agora.", "error");
+    });
+  }
+  function avisarComunicado(id, acao) {
+    var codigo = codigoDoCliente();
+    if (!codigo || state.profile && state.profile.isDemo) return;
+    var corpo = {
+      id: id,
+      acao: acao,
+      code: codigo,
+      plataforma: SESSION_PLATFORM_LABEL
+    };
+    enviarLeitura(corpo).catch(function () {
+      if (acao !== "lido") return;
+      var pendentes = safeJsonParse(localStorage.getItem(CHAVE_COMUNICADOS_PENDENTES)) || [];
+      pendentes.push(corpo);
+      try {
+        localStorage.setItem(CHAVE_COMUNICADOS_PENDENTES, JSON.stringify(pendentes.slice(-20)));
+      } catch (error) {}
+    });
+  }
+  function enviarLeitura(corpo) {
+    return fetch(API_COMUNICADOS, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain"
+      },
+      body: JSON.stringify(corpo)
+    });
+  }
+  function reenviarPendentes() {
+    var pendentes = safeJsonParse(localStorage.getItem(CHAVE_COMUNICADOS_PENDENTES));
+    if (!Array.isArray(pendentes) || !pendentes.length) return;
+    localStorage.removeItem(CHAVE_COMUNICADOS_PENDENTES);
+    pendentes.forEach(function (corpo) {
+      enviarLeitura(corpo).catch(function () {});
+    });
+  }
   var statusDosServidores = {};
   var STATUS_VALIDO_MS = 90000;
   function chaveDoServidor(parsed) {
@@ -10467,7 +10912,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     }
     return {
       estado: "online",
-      rotulo: "Online",
+      rotulo: "Operacional",
       detalhe: ""
     };
   }
@@ -10499,7 +10944,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
             }
             return _context33.a(2, {
               estado: "online",
-              rotulo: "Online",
+              rotulo: "Operacional",
               detalhe: ""
             });
           case 3:
@@ -10642,6 +11087,10 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     });
   }
   function statusDoServidorNaTela(server) {
+    var doPainel = statusDoPainel(server);
+    if (doPainel && STATUS_DO_PAINEL[doPainel]) {
+      return STATUS_DO_PAINEL[doPainel];
+    }
     var chave;
     try {
       chave = chaveDoServidor(parseServer(server));
