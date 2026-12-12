@@ -10,7 +10,7 @@
     // cada digito vai de 0 a 9 e vira o da esquerda (1.1.9 -> 1.2.0) -
     // e o que mostra, olhando a TV, se a versao nova ja chegou. Ao subir, trocar tambem o
     // ?v= de index.html e de msx/menu.json.
-    const APP_VERSION = "1.7.7";
+    const APP_VERSION = "1.7.8";
 
     // TVs antigas (Samsung 2018, Chromium 56) nao tem String.padStart/padEnd (Chrome 57).
     // Sem eles a formatacao de horario quebrava o desenho do catalogo: categorias, canais,
@@ -5513,11 +5513,40 @@
         raiz.style.setProperty("--pv-y", caixa.top + "px");
         raiz.style.setProperty("--pv-w", caixa.width + "px");
         raiz.style.setProperty("--pv-h", caixa.height + "px");
+        lugarDaPrevia = { left: caixa.left, top: caixa.top, width: caixa.width, height: caixa.height };
+    }
+
+    // 1.7.8: a Samsung de 2016 (UN65KS9500, Tizen 2.4) nao entende as variaveis do CSS
+    // (--pv-*): a previa caia no valor reserva, 640x360 no canto de cima a esquerda. Nela o
+    // lugar vai direto no proprio <video>, e sai quando a previa vira tela cheia.
+    let lugarDaPrevia = null;
+
+    function cssEntendeVariaveis() {
+        try {
+            return Boolean(window.CSS && window.CSS.supports && window.CSS.supports("--pv-x", "0px"));
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function aplicarLugarDaPrevia(ligar) {
+        const video = dom.playerVideo;
+        if (!video || !video.style || cssEntendeVariaveis()) {
+            return;
+        }
+        ["left", "top", "width", "height"].forEach(function (lado) {
+            if (ligar && lugarDaPrevia) {
+                video.style.setProperty(lado, lugarDaPrevia[lado] + "px", "important");
+            } else {
+                video.style.removeProperty(lado);
+            }
+        });
     }
 
     function tocarPreviaNoCorpo(previewVideo, url) {
         const moldura = previewVideo.closest(".detail-preview-shell") || previewVideo;
         marcarLugarDaPrevia(moldura);
+        aplicarLugarDaPrevia(true);
         document.documentElement.classList.add("previa-no-corpo");
         attachManagedVideo(dom.playerVideo, url, { kind: "preview", muted: false, suppressErrors: true });
         previaNoCorpo = { url: url };
@@ -5525,6 +5554,7 @@
 
     function pararPreviaNoCorpo() {
         document.documentElement.classList.remove("previa-no-corpo");
+        aplicarLugarDaPrevia(false);
         if (previaNoCorpo && !state.player.open) {
             resetVideoElement(dom.playerVideo);
         }
@@ -5536,6 +5566,7 @@
             return false;
         }
         document.documentElement.classList.remove("previa-no-corpo");
+        aplicarLugarDaPrevia(false);
         previaNoCorpo = null;
         previaPromovidaNoCorpo = { url: playerState.url, chave: state.catalog.detailKey };
         state.player.engine = "html5";
@@ -5556,6 +5587,7 @@
         ) {
             return false;
         }
+        aplicarLugarDaPrevia(true);
         document.documentElement.classList.add("previa-no-corpo");
         previaNoCorpo = { url: promovida.url };
         return true;

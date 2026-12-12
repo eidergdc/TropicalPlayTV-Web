@@ -10,7 +10,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return;
   }
   window.TP_APP_RODANDO = true;
-  var APP_VERSION = "1.7.7";
+  var APP_VERSION = "1.7.8";
   function completarTexto(texto, tamanho, enchimento, noInicio) {
     texto = String(texto);
     tamanho = tamanho >> 0;
@@ -5346,10 +5346,38 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     raiz.style.setProperty("--pv-y", caixa.top + "px");
     raiz.style.setProperty("--pv-w", caixa.width + "px");
     raiz.style.setProperty("--pv-h", caixa.height + "px");
+    lugarDaPrevia = {
+      left: caixa.left,
+      top: caixa.top,
+      width: caixa.width,
+      height: caixa.height
+    };
+  }
+  var lugarDaPrevia = null;
+  function cssEntendeVariaveis() {
+    try {
+      return Boolean(window.CSS && window.CSS.supports && window.CSS.supports("--pv-x", "0px"));
+    } catch (error) {
+      return false;
+    }
+  }
+  function aplicarLugarDaPrevia(ligar) {
+    var video = dom.playerVideo;
+    if (!video || !video.style || cssEntendeVariaveis()) {
+      return;
+    }
+    ["left", "top", "width", "height"].forEach(function (lado) {
+      if (ligar && lugarDaPrevia) {
+        video.style.setProperty(lado, lugarDaPrevia[lado] + "px", "important");
+      } else {
+        video.style.removeProperty(lado);
+      }
+    });
   }
   function tocarPreviaNoCorpo(previewVideo, url) {
     var moldura = previewVideo.closest(".detail-preview-shell") || previewVideo;
     marcarLugarDaPrevia(moldura);
+    aplicarLugarDaPrevia(true);
     document.documentElement.classList.add("previa-no-corpo");
     attachManagedVideo(dom.playerVideo, url, {
       kind: "preview",
@@ -5362,6 +5390,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
   }
   function pararPreviaNoCorpo() {
     document.documentElement.classList.remove("previa-no-corpo");
+    aplicarLugarDaPrevia(false);
     if (previaNoCorpo && !state.player.open) {
       resetVideoElement(dom.playerVideo);
     }
@@ -5372,6 +5401,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
       return false;
     }
     document.documentElement.classList.remove("previa-no-corpo");
+    aplicarLugarDaPrevia(false);
     previaNoCorpo = null;
     previaPromovidaNoCorpo = {
       url: playerState.url,
@@ -5389,6 +5419,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     if (!promovida || state.screen !== "catalog" || state.player.url !== promovida.url || state.catalog.detailKey !== promovida.chave) {
       return false;
     }
+    aplicarLugarDaPrevia(true);
     document.documentElement.classList.add("previa-no-corpo");
     previaNoCorpo = {
       url: promovida.url
