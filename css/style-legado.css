@@ -5650,3 +5650,82 @@ html .server-card.is-indisponivel .server-name { opacity: 0.6; }
 /* Configuracoes com sete linhas: um pouco mais baixas, para "Sair da conta" caber. */
 html .settings-row > .settings-list > .settings-card { padding-top: 7px; padding-bottom: 7px; }
 html .settings-row > .settings-list > * + * { margin-top: 11px; }
+
+/* Janelas e avisos com letra maior (1.7.9). Antes o texto tinha 17 px numa tela de 1080:
+   metade do app do Fire TV (16 pontos num Fire Stick de 540 pontos = 32 px). Quem enxerga
+   pouco de longe nao conseguia ler a troca de aparelho, os comunicados, a renovacao.
+   Tamanhos em px, sem var(): a Samsung 2016 nao entende variaveis de CSS. */
+html body .network-dialog,
+html body .session-dialog,
+html body .exit-dialog,
+html body .resume-dialog {
+    width: 1180px;
+    max-width: 1800px;
+    padding: 44px 56px 40px;
+}
+html body .network-dialog .eyebrow,
+html body .session-dialog .eyebrow,
+html body .exit-dialog .eyebrow,
+html body .resume-dialog .eyebrow {
+    margin-bottom: 12px;
+    font-size: 22px;
+    font-weight: 800;
+}
+html body .network-dialog h2,
+html body .session-dialog h2,
+html body .exit-dialog h2,
+html body .resume-dialog h2 {
+    font-size: 50px;
+    line-height: 1.15;
+}
+html body .network-message,
+html body .session-message,
+html body .exit-message,
+html body .resume-subtitle {
+    max-width: none;
+    margin-top: 20px;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 32px;
+    line-height: 1.42;
+}
+html body .session-countdown { margin-top: 22px; font-size: 26px; }
+html body .network-actions { margin-top: 34px; }
+html body .network-action-pill { min-height: 72px; padding: 0 30px; font-size: 28px; }
+html body .session-actions,
+html body .exit-actions,
+html body .resume-actions { margin-top: 36px; }
+html body .session-action,
+html body .exit-action {
+    min-height: 92px;
+    padding: 18px 24px;
+    border-radius: 26px;
+    font-size: 30px;
+}
+html body .resume-action { padding: 22px 26px; }
+html body .resume-action-title { font-size: 30px; }
+html body .resume-action-copy { font-size: 24px; }
+html body .resume-pill { padding: 12px 20px; font-size: 24px; }
+
+html body .renovacao-dialog { width: 1440px; }
+html body .renovacao-qr { -webkit-box-flex: 0; -webkit-flex: 0 0 340px; flex: 0 0 340px; width: 340px; height: 340px; margin-left: 48px; }
+html body .renovacao-acoes .exit-action { -webkit-box-flex: 0; -webkit-flex: 0 0 320px; flex: 0 0 320px; }
+
+html body .comunicado-dialog { width: 1400px; padding-top: 36px; }
+html body .comunicado-nivel { padding: 9px 26px; font-size: 22px; }
+html body .comunicado-texto { max-height: 500px; margin-top: 20px; color: rgba(255, 255, 255, 0.9); font-size: 32px; line-height: 1.42; }
+html body .comunicado-texto p { margin-bottom: 18px; }
+html body .comunicado-acoes .exit-action { -webkit-box-flex: 0; -webkit-flex: 0 1 460px; flex: 0 1 460px; }
+html body .comunicado-item { padding: 22px 28px; font-size: 28px; }
+html body .comunicado-item-data { font-size: 22px; }
+
+html body .senha-dialog { width: 900px; }
+html body .senha-erro { font-size: 28px; }
+
+html body .toast {
+    min-width: 480px;
+    max-width: 1400px;
+    padding: 22px 34px;
+    border-radius: 22px;
+    font-size: 30px;
+    line-height: 1.35;
+}
