@@ -10,7 +10,7 @@
     // cada digito vai de 0 a 9 e vira o da esquerda (1.1.9 -> 1.2.0) -
     // e o que mostra, olhando a TV, se a versao nova ja chegou. Ao subir, trocar tambem o
     // ?v= de index.html e de msx/menu.json.
-    const APP_VERSION = "1.7.9";
+    const APP_VERSION = "1.8.0";
 
     // TVs antigas (Samsung 2018, Chromium 56) nao tem String.padStart/padEnd (Chrome 57).
     // Sem eles a formatacao de horario quebrava o desenho do catalogo: categorias, canais,
@@ -1094,6 +1094,10 @@
             handlePlayerPlaybackEnded();
         },
         error: function () {
+            // Canal ao vivo: quem avisa e o canalNaoAbriu, depois de tentar o HLS (1.8.0).
+            if (isLiveLikeCatalogType(state.player.type)) {
+                return;
+            }
             showToast("Nao foi possivel reproduzir este video.", "error");
         },
         loadedmetadata: function () {
@@ -5715,6 +5719,74 @@
         return true;
     }
 
+    // Canal que nao abre (1.8.0). Com o canal fora do ar o servidor manda um arquivo vazio,
+    // e a tela ficava preta sem explicar nada. Depois que o mpegts.js e o HLS falham, o
+    // aviso entra na moldura da previa ou, na tela cheia, na janela de "tentar novamente".
+    let falhaDoCanal = "";
+
+    function textoDoCanalQueNaoAbriu(url) {
+        // Na Samsung o https nao barra o video; nos outros navegadores, barra.
+        if (pedidoMisto(url) && !/Tizen/i.test(navigator.userAgent || "")) {
+            return "O navegador bloqueou o canal. Abra o site por http://tv.tropicalplaytv.com";
+        }
+        return "Este canal não abriu. Ele pode estar fora do ar no momento.";
+    }
+
+    function limparAvisoDaPrevia() {
+        const aviso = dom.detailCard ? dom.detailCard.querySelector(".detail-preview-aviso") : null;
+        if (aviso) {
+            aviso.parentNode.removeChild(aviso);
+        }
+    }
+
+    function canalNaoAbriu(kind, url) {
+        if (!isNetworkConnected()) {
+            return;
+        }
+        if (kind === "preview") {
+            const moldura = dom.detailCard ? dom.detailCard.querySelector(".detail-preview-shell") : null;
+            if (!moldura || state.player.open) {
+                return;
+            }
+            // Maximizar abre o canal de novo, em vez de levar junto a previa que falhou.
+            previaHtml = null;
+            limparAvisoDaPrevia();
+            const aviso = document.createElement("div");
+            aviso.className = "detail-preview-aviso";
+            aviso.textContent = textoDoCanalQueNaoAbriu(url);
+            moldura.appendChild(aviso);
+            return;
+        }
+        // So quando o canal nem comecou. Se ja tocava e caiu, seguem as reconexoes automaticas.
+        if (
+            !state.player.open ||
+            state.player.url !== url ||
+            !isLiveLikeCatalogType(state.player.type) ||
+            state.player.reconnectAttempts > 0 ||
+            state.player.currentTime > 0
+        ) {
+            return;
+        }
+        falhaDoCanal = textoDoCanalQueNaoAbriu(url).replace("Este canal não abriu. ", "");
+        openPlayerRecovery();
+    }
+
+    function avisarSeOVideoFalhar(videoElement, kind, url) {
+        const soltar = function () {
+            videoElement.removeEventListener("error", aoFalhar);
+            videoElement.removeEventListener("loadeddata", soltar);
+        };
+        const aoFalhar = function () {
+            soltar();
+            // O mesmo <video> ja pode estar em outro canal.
+            if (videoElement.getAttribute("src") === url) {
+                canalNaoAbriu(kind, url);
+            }
+        };
+        videoElement.addEventListener("error", aoFalhar);
+        videoElement.addEventListener("loadeddata", soltar);
+    }
+
     function attachManagedVideo(videoElement, url, options) {
         if (!videoElement || !url) {
             return;
@@ -5723,6 +5795,11 @@
         const config = options || {};
         const kind = config.kind || "player";
         const startTime = sanitizePlaybackTime(config.startTime);
+        if (kind === "preview") {
+            limparAvisoDaPrevia();
+        } else {
+            falhaDoCanal = "";
+        }
         destroyManagedHls(kind);
         resetVideoElement(videoElement);
 
@@ -5832,7 +5909,12 @@
                     { once: true }
                 );
             });
-            instance.on(Hls.Events.ERROR, function () {
+            let hlsFalhou = false;
+            instance.on(Hls.Events.ERROR, function (evento, dados) {
+                if (dados && dados.fatal && !hlsFalhou && videoElement.readyState < 2) {
+                    hlsFalhou = true;
+                    canalNaoAbriu(kind, url);
+                }
                 if (!config.suppressErrors && config.errorMessage) {
                     showToast(config.errorMessage, "error");
                 }
@@ -5841,6 +5923,7 @@
         }
 
         videoElement.src = url;
+        avisarSeOVideoFalhar(videoElement, kind, url);
         videoElement.addEventListener(
             "loadedmetadata",
             function onLoadedMetadata() {
@@ -9468,8 +9551,12 @@
             return;
         }
 
+        const titulo = document.getElementById("playerRecoveryTitle");
+        const faixa = document.getElementById("playerRecoveryEyebrow");
+        if (titulo) titulo.textContent = falhaDoCanal ? "O canal não abriu." : "O canal parou de responder.";
+        if (faixa) faixa.textContent = falhaDoCanal ? "Canal ao vivo" : "Sinal instavel";
         if (dom.playerRecoveryMessage) {
-            dom.playerRecoveryMessage.textContent =
+            dom.playerRecoveryMessage.textContent = falhaDoCanal ||
                 "Tentamos reconectar automaticamente, mas o canal continuou travando. Voce pode tentar novamente, escolher outro canal ou trocar de servidor.";
         }
 

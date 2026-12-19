@@ -10,7 +10,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return;
   }
   window.TP_APP_RODANDO = true;
-  var APP_VERSION = "1.7.9";
+  var APP_VERSION = "1.8.0";
   function completarTexto(texto, tamanho, enchimento, noInicio) {
     texto = String(texto);
     tamanho = tamanho >> 0;
@@ -1095,6 +1095,9 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
       handlePlayerPlaybackEnded();
     },
     error: function error() {
+      if (isLiveLikeCatalogType(state.player.type)) {
+        return;
+      }
       showToast("Nao foi possivel reproduzir este video.", "error");
     },
     loadedmetadata: function loadedmetadata() {
@@ -5515,6 +5518,56 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     };
     return true;
   }
+  var falhaDoCanal = "";
+  function textoDoCanalQueNaoAbriu(url) {
+    if (pedidoMisto(url) && !/Tizen/i.test(navigator.userAgent || "")) {
+      return "O navegador bloqueou o canal. Abra o site por http://tv.tropicalplaytv.com";
+    }
+    return "Este canal não abriu. Ele pode estar fora do ar no momento.";
+  }
+  function limparAvisoDaPrevia() {
+    var aviso = dom.detailCard ? dom.detailCard.querySelector(".detail-preview-aviso") : null;
+    if (aviso) {
+      aviso.parentNode.removeChild(aviso);
+    }
+  }
+  function canalNaoAbriu(kind, url) {
+    if (!isNetworkConnected()) {
+      return;
+    }
+    if (kind === "preview") {
+      var moldura = dom.detailCard ? dom.detailCard.querySelector(".detail-preview-shell") : null;
+      if (!moldura || state.player.open) {
+        return;
+      }
+      previaHtml = null;
+      limparAvisoDaPrevia();
+      var aviso = document.createElement("div");
+      aviso.className = "detail-preview-aviso";
+      aviso.textContent = textoDoCanalQueNaoAbriu(url);
+      moldura.appendChild(aviso);
+      return;
+    }
+    if (!state.player.open || state.player.url !== url || !isLiveLikeCatalogType(state.player.type) || state.player.reconnectAttempts > 0 || state.player.currentTime > 0) {
+      return;
+    }
+    falhaDoCanal = textoDoCanalQueNaoAbriu(url).replace("Este canal não abriu. ", "");
+    openPlayerRecovery();
+  }
+  function avisarSeOVideoFalhar(videoElement, kind, url) {
+    var _soltar = function soltar() {
+      videoElement.removeEventListener("error", aoFalhar);
+      videoElement.removeEventListener("loadeddata", _soltar);
+    };
+    var aoFalhar = function aoFalhar() {
+      _soltar();
+      if (videoElement.getAttribute("src") === url) {
+        canalNaoAbriu(kind, url);
+      }
+    };
+    videoElement.addEventListener("error", aoFalhar);
+    videoElement.addEventListener("loadeddata", _soltar);
+  }
   function attachManagedVideo(videoElement, url, options) {
     if (!videoElement || !url) {
       return;
@@ -5522,6 +5575,11 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     var config = options || {};
     var kind = config.kind || "player";
     var startTime = sanitizePlaybackTime(config.startTime);
+    if (kind === "preview") {
+      limparAvisoDaPrevia();
+    } else {
+      falhaDoCanal = "";
+    }
     destroyManagedHls(kind);
     resetVideoElement(videoElement);
     if (config.muted) {
@@ -5622,7 +5680,12 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
           once: true
         });
       });
-      instance.on(Hls.Events.ERROR, function () {
+      var hlsFalhou = false;
+      instance.on(Hls.Events.ERROR, function (evento, dados) {
+        if (dados && dados.fatal && !hlsFalhou && videoElement.readyState < 2) {
+          hlsFalhou = true;
+          canalNaoAbriu(kind, url);
+        }
         if (!config.suppressErrors && config.errorMessage) {
           showToast(config.errorMessage, "error");
         }
@@ -5630,6 +5693,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
       return;
     }
     videoElement.src = url;
+    avisarSeOVideoFalhar(videoElement, kind, url);
     videoElement.addEventListener("loadedmetadata", function onLoadedMetadata() {
       videoElement.removeEventListener("loadedmetadata", onLoadedMetadata);
       startPlayback();
@@ -8315,8 +8379,12 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
       dom.playerRecoveryActionNodes = [];
       return;
     }
+    var titulo = document.getElementById("playerRecoveryTitle");
+    var faixa = document.getElementById("playerRecoveryEyebrow");
+    if (titulo) titulo.textContent = falhaDoCanal ? "O canal não abriu." : "O canal parou de responder.";
+    if (faixa) faixa.textContent = falhaDoCanal ? "Canal ao vivo" : "Sinal instavel";
     if (dom.playerRecoveryMessage) {
-      dom.playerRecoveryMessage.textContent = "Tentamos reconectar automaticamente, mas o canal continuou travando. Voce pode tentar novamente, escolher outro canal ou trocar de servidor.";
+      dom.playerRecoveryMessage.textContent = falhaDoCanal || "Tentamos reconectar automaticamente, mas o canal continuou travando. Voce pode tentar novamente, escolher outro canal ou trocar de servidor.";
     }
     dom.playerRecoveryActions.innerHTML = LIVE_RECOVERY_ACTIONS.map(function (action, index) {
       return '<button aria-hidden="true" role="presentation" tabindex="-1" class="player-recovery-action' + (index === state.player.recoveryActionIndex ? " is-focused" : "") + '" type="button">' + escapeHtml(action.title) + "</button>";

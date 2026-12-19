@@ -4753,3 +4753,25 @@ html body .toast {
     font-size: 30px;
     line-height: 1.35;
 }
+
+/* Canal que nao abriu: aviso dentro da moldura da previa (1.8.0). */
+.detail-preview-aviso {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 40px;
+    background: #0b131e;
+    color: #f7f4e8;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+}
+html body .player-recovery-card { width: 1180px; max-width: 1180px; padding: 44px 56px 40px; }
+html body .player-recovery-card .eyebrow { font-size: 22px; }
+html body .player-recovery-card h2 { font-size: 50px; }
+html body .player-recovery-copy { max-width: none; font-size: 32px; line-height: 1.42; }
+html body .player-recovery-action { min-height: 92px; font-size: 30px; }
