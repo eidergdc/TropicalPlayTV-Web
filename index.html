@@ -5,10 +5,10 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Tropical Play</title>
-    <link rel="stylesheet" type="text/css" href="css/style.css?v=1.8.0">
+    <link rel="stylesheet" type="text/css" href="css/style.css?v=1.8.1">
     <!-- 1.7.0: idiomas (portugues, espanhol, ingles). Antes de tudo, para o que a pagina
          for montando ja entrar traduzido. ES5: roda tambem nas TVs antigas. -->
-    <script src="lib/idiomas.js?v=1.8.0"></script>
+    <script src="lib/idiomas.js?v=1.8.1"></script>
     <script>
     // TVs antigas (Samsung 2018, Chromium 56): sem CSS Grid o layout desmontava - na tela
     // do codigo o teclado saia numa coluna so. Nelas entra o css/antigas.css, o mesmo
@@ -28,21 +28,28 @@
         if ((/Web0S|webOS|NetCast/i.test(ua) && (!chrome || +chrome[1] < 80)) || /[?&]aberturaleve=1/.test(location.search)) {
             document.documentElement.className += " abertura-leve";
         }
+        // 1.8.1: Samsung. A abertura engasgava ate em TV de 2022: capas desfocadas em
+        // movimento, e nome, linha e barra recalculados a cada quadro, disputando com o
+        // app que carrega. Nela o visual e o mesmo, mas tudo que se move e so transform e
+        // opacity (abertura-suave, no style.css). "?aberturasuave=1" forca, para testar.
+        else if (/Tizen/i.test(ua) || /[?&]aberturasuave=1/.test(location.search)) {
+            document.documentElement.className += " abertura-suave";
+        }
         var legado = false;
         try { new Function("async function f() { await 0; }"); } catch (e) { legado = true; }
         if (/[?&]legado=1/.test(location.search)) legado = true;
         if (legado) {
             document.documentElement.className += " app-legado";
-            document.write('<link rel="stylesheet" type="text/css" href="css/style-legado.css?v=1.8.0">');
+            document.write('<link rel="stylesheet" type="text/css" href="css/style-legado.css?v=1.8.1">');
             // 1.5.9: os complementos (Promise, Symbol, fetch...) entram AQUI, antes da
             // biblioteca do Firebase - carregados depois dela, o Firebase nao iniciava na
             // Samsung 2016 ("Firebase indisponivel no momento").
-            document.write('<script src="lib/legado/polyfills.js?v=1.8.0"><\/script>');
+            document.write('<script src="lib/legado/polyfills.js?v=1.8.1"><\/script>');
         }
         var temGrid = window.CSS && CSS.supports && CSS.supports("display", "grid");
         if (temGrid && !/[?&]semgrid=1/.test(location.search)) return;
         document.documentElement.className += " sem-grid";
-        document.write('<link rel="stylesheet" type="text/css" href="css/' + (legado ? "antigas-legado" : "antigas") + '.css?v=1.8.0">');
+        document.write('<link rel="stylesheet" type="text/css" href="css/' + (legado ? "antigas-legado" : "antigas") + '.css?v=1.8.1">');
     })();
     </script>
     <style>
@@ -156,6 +163,9 @@
                 return;
             }
         }
+        // 1.8.1: enquanto a pagina https nao chega, esta fica escura. Antes a abertura
+        // comecava aqui, parava na troca e recomecava la.
+        document.write("<style>body { visibility: hidden !important; }</style>");
         location.replace("https://" + location.host + location.pathname + location.search + location.hash);
     })();
     </script>
@@ -242,11 +252,11 @@
         try { new Function("async function f() { await 0; } let a = 1; const b = 2;"); } catch (e) { moderno = false; }
         if (/[?&]legado=1/.test(location.search)) moderno = false;
         if (!moderno) {
-            document.write('<script src="./main-legado.js?v=1.8.0"><\/script>');
+            document.write('<script src="./main-legado.js?v=1.8.1"><\/script>');
         }
     })();
     </script>
-    <script src="./main.js?v=1.8.0" defer></script>
+    <script src="./main.js?v=1.8.1" defer></script>
 </head>
 <body>
     <!-- Abertura do app (1.4.4): cobre o carregamento ate a tela inicial. Fica fora do
@@ -278,12 +288,14 @@
         var MINIMO_MS = 2600;
         var fechada = false;
         var demo = /[?&]abertura=demo/.test(location.search);
+        var suave = /abertura-suave/.test(document.documentElement.className);
 
         // Capas guardadas pelo main.js (ultimas vistas). Sem nenhuma (primeira vez nesta
         // TV), a parede fica so com a imagem de fundo.
         var capas = [];
         try { capas = JSON.parse(localStorage.getItem("tp_abertura_capas") || "[]") || []; } catch (e) { capas = []; }
-        if (capas.length >= 6) {
+        if (suave) prepararSuave();
+        else if (capas.length >= 6) {
             var html = "";
             for (var linha = 0; linha < 3; linha += 1) {
                 var faixa = "";
@@ -300,7 +312,57 @@
 
         function definir(texto, pct) {
             if (texto) etapa.textContent = texto;
-            if (pct >= 0) barra.style.width = Math.max(4, Math.min(100, pct)) + "%";
+            if (!(pct >= 0)) return;
+            pct = Math.max(4, Math.min(100, pct));
+            if (suave) barra.style.webkitTransform = barra.style.transform = "translate3d(" + (pct - 100) + "%, 0, 0)";
+            else barra.style.width = pct + "%";
+        }
+
+        // Samsung: as animacoes so comecam com o logo carregado, e as capas so entram
+        // depois da entrada do logo, ja baixadas, numa camada unica.
+        function prepararSuave() {
+            var logo = raiz.getElementsByTagName("img")[0];
+            var comecou = false;
+            function comecar() {
+                if (comecou) return;
+                comecou = true;
+                inicio = Date.now();
+                raiz.className += " abertura-comecou";
+                if (capas.length >= 6) setTimeout(baixarCapas, 1700);
+            }
+            if (logo.complete) comecar();
+            else { logo.onload = logo.onerror = comecar; setTimeout(comecar, 1200); }
+        }
+
+        function baixarCapas() {
+            var faltam = capas.length, boas = [], mostrou = false;
+            function uma(url, deuCerto) {
+                if (deuCerto) boas.push(url);
+                faltam -= 1;
+                if (faltam === 0) mostrar();
+            }
+            function mostrar() {
+                if (mostrou || fechada || boas.length < 6) return;
+                mostrou = true;
+                var html = "";
+                for (var linha = 0; linha < 3; linha += 1) {
+                    html += '<div class="abertura-faixa abertura-faixa-' + linha + '">';
+                    for (var i = 0; i < 9; i += 1) {
+                        html += '<div class="abertura-capa" style="background-image:url(&quot;' +
+                            String(boas[(linha * 9 + i) % boas.length]).replace(/["\\<>]/g, "") + '&quot;)"></div>';
+                    }
+                    html += "</div>";
+                }
+                parede.innerHTML = html;
+                parede.className += " abertura-parede-pronta";
+            }
+            capas.forEach(function (url) {
+                var img = new Image();
+                img.onload = function () { uma(url, true); };
+                img.onerror = function () { uma(url, false); };
+                img.src = url;
+            });
+            setTimeout(mostrar, 5000);
         }
         definir("Abrindo...", 8);
 

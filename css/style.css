@@ -4539,6 +4539,48 @@ html .catalog-screen[data-variant] .series-page .is-focused .series-episode-titl
 .abertura-leve .abertura-linha { animation: none; width: 460px; }
 .abertura-leve .abertura-barra-cheia { transition: none; box-shadow: none; }
 .abertura-leve .abertura { transition: none; }
+/* 1.8.1: abertura suave - Samsung (ver index.html). Mesmo visual, mas so transform e
+   opacity se movem: a placa de video da TV anima sozinha, mesmo com o app carregando.
+   Sem desfoque (o fundo ja vem desfocado no arquivo) e com as capas numa camada so. */
+.abertura-suave .abertura { transition: opacity 500ms ease; }
+.abertura-suave .abertura.abertura-saindo { transform: none; }
+.abertura-suave .abertura-fundo {
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image: url("../assets/intro-h-blur.jpeg");
+    filter: none; animation: none;
+}
+.abertura-suave .abertura-parede {
+    left: -700px; width: 3100px;
+    filter: none; animation: none; will-change: transform, opacity;
+}
+.abertura-suave .abertura-parede-pronta { animation: aberturaParedeSuave 24s linear forwards, aberturaAparece 1400ms ease-out forwards; }
+.abertura-suave .abertura-faixa { animation: none; margin-left: 0; }
+.abertura-suave .abertura-faixa-1 { margin-left: -100px; }
+.abertura-suave .abertura-faixa-2 { margin-left: -180px; }
+.abertura-suave .abertura-capa { box-shadow: none; }
+.abertura-suave .abertura-brilho { will-change: opacity; animation: none; }
+.abertura-suave .abertura-logo { will-change: transform, opacity; animation: none; }
+.abertura-suave .abertura-boia { animation: none; }
+.abertura-suave .abertura-nome { will-change: transform, opacity; animation: none; }
+.abertura-suave .abertura-linha {
+    width: 460px; opacity: 0; will-change: transform, opacity; animation: none;
+}
+.abertura-suave .abertura-barra,
+.abertura-suave .abertura-etapa { will-change: opacity; animation: none; }
+.abertura-suave .abertura-barra-cheia {
+    width: 100%; box-shadow: none; will-change: transform;
+    transform: translate3d(-96%, 0, 0); transition: transform 700ms ease;
+}
+.abertura-suave .abertura-comecou .abertura-brilho { animation: aberturaAparece 1200ms ease-out 150ms forwards; }
+.abertura-suave .abertura-comecou .abertura-logo { animation: aberturaLogo 1200ms cubic-bezier(0.2, 0.8, 0.2, 1) 150ms forwards; }
+.abertura-suave .abertura-comecou .abertura-boia { animation: aberturaFlutua 4s ease-in-out 1500ms infinite; }
+.abertura-suave .abertura-comecou .abertura-nome { animation: aberturaNomeSuave 900ms ease-out 700ms forwards; }
+.abertura-suave .abertura-comecou .abertura-linha { animation: aberturaLinhaSuave 900ms ease-out 1150ms forwards; }
+.abertura-suave .abertura-comecou .abertura-barra { animation: aberturaAparece 600ms ease-out 1350ms forwards; }
+.abertura-suave .abertura-comecou .abertura-etapa { animation: aberturaAparece 600ms ease-out 1450ms forwards; }
+@keyframes aberturaParedeSuave { from { transform: rotate(-9deg) translateX(0); } to { transform: rotate(-9deg) translateX(320px); } }
+@keyframes aberturaNomeSuave { from { opacity: 0; transform: translate3d(0, 26px, 0) scale(1.12); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes aberturaLinhaSuave { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
 /* Durante a abertura o botao "Voltar" do mouse/toque nao aparece por cima dela. */
 .abertura ~ #botaoVoltarNaTela { display: none !important; }
 
