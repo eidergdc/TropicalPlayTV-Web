@@ -10,7 +10,7 @@
     // cada digito vai de 0 a 9 e vira o da esquerda (1.1.9 -> 1.2.0) -
     // e o que mostra, olhando a TV, se a versao nova ja chegou. Ao subir, trocar tambem o
     // ?v= de index.html e de msx/menu.json.
-    const APP_VERSION = "1.8.1";
+    const APP_VERSION = "1.8.2";
 
     // TVs antigas (Samsung 2018, Chromium 56) nao tem String.padStart/padEnd (Chrome 57).
     // Sem eles a formatacao de horario quebrava o desenho do catalogo: categorias, canais,
@@ -1181,6 +1181,17 @@
     // ?videofora=1 forca, para testar.
     let lugarDoVideo = null;
     const FORCAR_VIDEO_FORA = /[?&]videofora=1/.test(location.search);
+    // LG de 2016/2017 (webOS 3, Chromium 38; ex.: 55UH615A), 1.8.2: alguns filmes ficavam
+    // em 2/3 da tela, no canto de cima. O da foto era 1280x528: o player pede "object-fit:
+    // cover" (encher a tela cortando a sobra), que a LG nao aceita em video, e ainda fica
+    // dentro do corpo reduzido por transform. Nela o video toca fora do corpo, do tamanho
+    // da tela e inteiro (faixas pretas quando o filme e mais largo). ?lgantiga=1 testa.
+    const LG_ANTIGA = (function () {
+        const ua = navigator.userAgent || "";
+        const chrome = /Chrome\/(\d+)/.exec(ua);
+        return /[?&]lgantiga=1/.test(location.search) ||
+            (/Web0S|webOS|NetCast/i.test(ua) && (!chrome || Number(chrome[1]) < 53));
+    })();
 
     function videoNaRaiz(tocando) {
         const video = dom.playerVideo;
@@ -1188,7 +1199,7 @@
         if (!video || !document.body || /Tizen/i.test(navigator.userAgent || "")) {
             return;
         }
-        const querFora = Boolean(tocando) && (FORCAR_VIDEO_FORA || raiz.classList.contains("tela-maior"));
+        const querFora = Boolean(tocando) && (FORCAR_VIDEO_FORA || LG_ANTIGA || raiz.classList.contains("tela-maior"));
         const estaFora = video.parentNode === raiz;
         if (querFora && !estaFora) {
             lugarDoVideo = { pai: video.parentNode, depois: video.nextSibling };
@@ -1239,10 +1250,12 @@
     }
 
     function atualizarDiagnostico() {
-        if (!DIAGNOSTICO_NO_PLAYER) {
+        if (!DIAGNOSTICO_NO_PLAYER && !LG_ANTIGA) {
             return;
         }
-        const aberto = Boolean(state.player.open && state.player.mediaKind !== "image");
+        // Na LG antiga a caixa so aparece com filme ou episodio pausado, para uma foto.
+        const aberto = Boolean(state.player.open && state.player.mediaKind !== "image") &&
+            (DIAGNOSTICO_NO_PLAYER || (state.player.paused && !isLiveLikeCatalogType(state.player.type)));
         if (!caixaDoDiagnostico) {
             if (!aberto || !dom.playerOverlay) return;
             caixaDoDiagnostico = document.createElement("pre");
@@ -1254,7 +1267,7 @@
         if (aberto) caixaDoDiagnostico.textContent = textoDoDiagnostico();
     }
 
-    if (DIAGNOSTICO_NO_PLAYER) {
+    if (DIAGNOSTICO_NO_PLAYER || LG_ANTIGA) {
         setInterval(atualizarDiagnostico, 1000);
     }
 

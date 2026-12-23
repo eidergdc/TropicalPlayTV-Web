@@ -10,7 +10,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return;
   }
   window.TP_APP_RODANDO = true;
-  var APP_VERSION = "1.8.1";
+  var APP_VERSION = "1.8.2";
   function completarTexto(texto, tamanho, enchimento, noInicio) {
     texto = String(texto);
     tamanho = tamanho >> 0;
@@ -1160,13 +1160,18 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
   }
   var lugarDoVideo = null;
   var FORCAR_VIDEO_FORA = /[?&]videofora=1/.test(location.search);
+  var LG_ANTIGA = function () {
+    var ua = navigator.userAgent || "";
+    var chrome = /Chrome\/(\d+)/.exec(ua);
+    return /[?&]lgantiga=1/.test(location.search) || /Web0S|webOS|NetCast/i.test(ua) && (!chrome || Number(chrome[1]) < 53);
+  }();
   function videoNaRaiz(tocando) {
     var video = dom.playerVideo;
     var raiz = document.documentElement;
     if (!video || !document.body || /Tizen/i.test(navigator.userAgent || "")) {
       return;
     }
-    var querFora = Boolean(tocando) && (FORCAR_VIDEO_FORA || raiz.classList.contains("tela-maior"));
+    var querFora = Boolean(tocando) && (FORCAR_VIDEO_FORA || LG_ANTIGA || raiz.classList.contains("tela-maior"));
     var estaFora = video.parentNode === raiz;
     if (querFora && !estaFora) {
       lugarDoVideo = {
@@ -1201,10 +1206,10 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return linhas.join("\n");
   }
   function atualizarDiagnostico() {
-    if (!DIAGNOSTICO_NO_PLAYER) {
+    if (!DIAGNOSTICO_NO_PLAYER && !LG_ANTIGA) {
       return;
     }
-    var aberto = Boolean(state.player.open && state.player.mediaKind !== "image");
+    var aberto = Boolean(state.player.open && state.player.mediaKind !== "image") && (DIAGNOSTICO_NO_PLAYER || state.player.paused && !isLiveLikeCatalogType(state.player.type));
     if (!caixaDoDiagnostico) {
       if (!aberto || !dom.playerOverlay) return;
       caixaDoDiagnostico = document.createElement("pre");
@@ -1215,7 +1220,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     caixaDoDiagnostico.style.display = aberto ? "block" : "none";
     if (aberto) caixaDoDiagnostico.textContent = textoDoDiagnostico();
   }
-  if (DIAGNOSTICO_NO_PLAYER) {
+  if (DIAGNOSTICO_NO_PLAYER || LG_ANTIGA) {
     setInterval(atualizarDiagnostico, 1000);
   }
   function teclaSintetica(tecla) {
