@@ -10,7 +10,7 @@
     // cada digito vai de 0 a 9 e vira o da esquerda (1.1.9 -> 1.2.0) -
     // e o que mostra, olhando a TV, se a versao nova ja chegou. Ao subir, trocar tambem o
     // ?v= de index.html e de msx/menu.json.
-    const APP_VERSION = "1.8.2";
+    const APP_VERSION = "1.8.3";
 
     // TVs antigas (Samsung 2018, Chromium 56) nao tem String.padStart/padEnd (Chrome 57).
     // Sem eles a formatacao de horario quebrava o desenho do catalogo: categorias, canais,
@@ -1215,14 +1215,13 @@
     // Diagnostico do player (1.7.3): no Fire TV Stick 4K de 2026 (Vega OS) os canais ao
     // vivo enchem a TV e alguns filmes e series ficam num retangulo no canto de cima. Uma
     // caixa no canto do player mostra o aparelho, a tela e o video, para o cliente
-    // fotografar. So aparece em aparelho Vega/Linux desconhecido (nao Android, Samsung,
-    // LG, computador, celular) ou com ?diag=1.
-    const DIAGNOSTICO_NO_PLAYER = (function () {
+    // fotografar. 1.8.3: valia para todo Linux desconhecido e apareceu por cima dos canais
+    // numa Panasonic (TiVo OS) de cliente. Agora so em aparelho que se identifica como Vega
+    // ou Amazon e na LG antiga, e so com filme ou episodio pausado. ?diag=1 mostra sempre.
+    const DIAGNOSTICO_SEMPRE = /[?&]diag=1/.test(location.search);
+    const DIAGNOSTICO_NA_PAUSA = LG_ANTIGA || (function () {
         const ua = navigator.userAgent || "";
-        if (/[?&]diag=1/.test(location.search)) return true;
-        if (/\bKepler\b|Vega\s?OS/i.test(ua)) return true;
-        if (/Android|Tizen|Web0S|webOS|NetCast|Windows|Macintosh|iPhone|iPad|iPod|CrOS/i.test(ua)) return false;
-        return /Linux|AFT[A-Z0-9]|Amazon/i.test(ua);
+        return /\bKepler\b|Vega\s?OS/i.test(ua) || (/\bAFT[A-Z0-9]|Amazon/i.test(ua) && !/Android/i.test(ua));
     })();
     let caixaDoDiagnostico = null;
 
@@ -1250,12 +1249,8 @@
     }
 
     function atualizarDiagnostico() {
-        if (!DIAGNOSTICO_NO_PLAYER && !LG_ANTIGA) {
-            return;
-        }
-        // Na LG antiga a caixa so aparece com filme ou episodio pausado, para uma foto.
         const aberto = Boolean(state.player.open && state.player.mediaKind !== "image") &&
-            (DIAGNOSTICO_NO_PLAYER || (state.player.paused && !isLiveLikeCatalogType(state.player.type)));
+            (DIAGNOSTICO_SEMPRE || (state.player.paused && !isLiveLikeCatalogType(state.player.type)));
         if (!caixaDoDiagnostico) {
             if (!aberto || !dom.playerOverlay) return;
             caixaDoDiagnostico = document.createElement("pre");
@@ -1267,7 +1262,7 @@
         if (aberto) caixaDoDiagnostico.textContent = textoDoDiagnostico();
     }
 
-    if (DIAGNOSTICO_NO_PLAYER || LG_ANTIGA) {
+    if (DIAGNOSTICO_SEMPRE || DIAGNOSTICO_NA_PAUSA) {
         setInterval(atualizarDiagnostico, 1000);
     }
 

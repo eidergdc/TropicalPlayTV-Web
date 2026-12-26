@@ -10,7 +10,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return;
   }
   window.TP_APP_RODANDO = true;
-  var APP_VERSION = "1.8.2";
+  var APP_VERSION = "1.8.3";
   function completarTexto(texto, tamanho, enchimento, noInicio) {
     texto = String(texto);
     tamanho = tamanho >> 0;
@@ -1186,12 +1186,10 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     }
     raiz.classList.toggle("video-na-raiz", querFora);
   }
-  var DIAGNOSTICO_NO_PLAYER = function () {
+  var DIAGNOSTICO_SEMPRE = /[?&]diag=1/.test(location.search);
+  var DIAGNOSTICO_NA_PAUSA = LG_ANTIGA || function () {
     var ua = navigator.userAgent || "";
-    if (/[?&]diag=1/.test(location.search)) return true;
-    if (/\bKepler\b|Vega\s?OS/i.test(ua)) return true;
-    if (/Android|Tizen|Web0S|webOS|NetCast|Windows|Macintosh|iPhone|iPad|iPod|CrOS/i.test(ua)) return false;
-    return /Linux|AFT[A-Z0-9]|Amazon/i.test(ua);
+    return /\bKepler\b|Vega\s?OS/i.test(ua) || /\bAFT[A-Z0-9]|Amazon/i.test(ua) && !/Android/i.test(ua);
   }();
   var caixaDoDiagnostico = null;
   function textoDoDiagnostico() {
@@ -1206,10 +1204,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return linhas.join("\n");
   }
   function atualizarDiagnostico() {
-    if (!DIAGNOSTICO_NO_PLAYER && !LG_ANTIGA) {
-      return;
-    }
-    var aberto = Boolean(state.player.open && state.player.mediaKind !== "image") && (DIAGNOSTICO_NO_PLAYER || state.player.paused && !isLiveLikeCatalogType(state.player.type));
+    var aberto = Boolean(state.player.open && state.player.mediaKind !== "image") && (DIAGNOSTICO_SEMPRE || state.player.paused && !isLiveLikeCatalogType(state.player.type));
     if (!caixaDoDiagnostico) {
       if (!aberto || !dom.playerOverlay) return;
       caixaDoDiagnostico = document.createElement("pre");
@@ -1220,7 +1215,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     caixaDoDiagnostico.style.display = aberto ? "block" : "none";
     if (aberto) caixaDoDiagnostico.textContent = textoDoDiagnostico();
   }
-  if (DIAGNOSTICO_NO_PLAYER || LG_ANTIGA) {
+  if (DIAGNOSTICO_SEMPRE || DIAGNOSTICO_NA_PAUSA) {
     setInterval(atualizarDiagnostico, 1000);
   }
   function teclaSintetica(tecla) {
